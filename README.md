@@ -1,1 +1,1 @@
-# French to english NLP Transformer-fromScratch
+# French to english NLP Transformer-from Scratch
