@@ -1,0 +1,117 @@
+'use strict';
+// Start.bat can supply a local disk store. A standalone HTML file uses IndexedDB.
+const Weights=(()=>{
+  const diskEndpoint=null;
+  const preset=null;
+  const disk=!!diskEndpoint;
+  const size=285268020;
+  const enc=new TextEncoder();
+  const encode=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+  const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+  const step=8*1024*1024;
+  async function hash(data){
+    let value='';
+    for(let offset=0;offset<data.length;offset+=step){
+      value+=encode(await crypto.subtle.digest('SHA-256',data.subarray(offset,offset+step)));
+    }
+    return value;
+  }
+  const fail=msg=>{throw Error(msg)};
+  let state=null;
+  async function request(path,body,extra={}){
+    const headers={'X-Lab-Request':'model',...extra};
+    const options={method:body===undefined?'GET':'POST',cache:'no-store',redirect:'error',credentials:'omit',headers,body};
+    const response=await fetch(diskEndpoint+path,options).catch(()=>fail('Open the project with Start.bat again. The local storage window may have closed.'));
+    if(response.ok&&path.startsWith('data/')){
+      const stream=response.body.getReader(),data=new Uint8Array(size);
+      let offset=0;
+      for(;;){
+        const r=await stream.read();if(r.done)break;
+        data.set(r.value,offset);offset+=r.value.length;
+      }
+      if(offset!==size)fail('Weights were only partially loaded. Try again.');
+      return data;
+    }
+    const data=await response.json();
+    if(!response.ok)fail(data.error||'Weights could not be saved on this laptop.');
+    return data;
+  }
+  // Metadata and payload are committed in a single transaction, preserving the old model on failure.
+  async function local(action,value){
+    const failure='Weights could not be stored in this browser. Check free space or use Start.bat. Your previous model is unchanged.';
+    return new Promise((resolve,reject)=>{
+      const req=indexedDB.open('transformer-lab-local-v2',1);
+      req.onupgradeneeded=()=>req.result.createObjectStore('weights');
+      req.onerror=req.onblocked=()=>reject(Error(failure));
+      req.onsuccess=()=>{
+        const db=req.result;
+        try{
+          const tx=db.transaction('weights',action==='save'?'readwrite':'readonly');
+          const s=tx.objectStore('weights');let result;
+          tx.oncomplete=()=>{db.close();resolve(result?.result||null)};
+          tx.onerror=tx.onabort=()=>{db.close();reject(Error(failure))};
+          if(action!=='save'){result=s.get(action);return}
+          const prior=s.get('info');
+          prior.onsuccess=()=>{
+            if((prior.result?.id||'')!==value.parent){tx.abort();return}
+            s.put(value.info,'info');
+            if(value.bytes)s.put(new Blob([value.bytes]),'payload');
+            else s.delete('payload');
+          };
+        }catch{db.close();reject(Error(failure))}
+      };
+    });
+  }
+  async function status(){
+    if(disk)return state=await request('status');
+    const entry=await local('info');
+    return state={id:entry?.id||'',name:entry?.name||'',checksum:entry?.checksum||'',locked:!!(entry?.auth||preset),auth:entry?.auth||preset};
+  }
+  async function authorize(password,confirm){
+    if(!password)fail('Enter the owner password.');
+    const info=await status();
+    if(!info.locked&&password!==confirm)fail('Passwords do not match.');
+    if(disk)return request('unlock',JSON.stringify({password,expected:info.id}));
+    const salt=info.auth?.salt||encode(crypto.getRandomValues(new Uint8Array(16)));
+    const key=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveBits']);
+    const proof=encode(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',iterations:600000,salt:decode(salt)},key,256));
+    if(info.auth&&proof!==info.auth.proof)fail('Incorrect password. No weights were changed.');
+    return {parent:info.id,auth:{salt,proof}};
+  }
+  async function save(auth,name,bytes,progress=()=>{}){
+    if(bytes&&bytes.length!==size)fail('Invalid model size.');
+    const checksum=bytes?await hash(bytes):'';
+    if(disk){
+      const headers={'X-Lab-Approval':auth.token};
+      if(!bytes)state=await request('reset',new Uint8Array(),headers);
+      else{
+        let result;
+        for(let i=0;i<bytes.length;i+=step){
+          const part=bytes.subarray(i,i+step);
+          result=await request('install',part,{...headers,'X-Offset':String(i),
+            ...(i===0?{'X-Model-Name':encodeURIComponent(name),'X-Model-Hash':checksum}:{})});
+          progress('Saving your model',Math.round((i+part.length)*100/size));
+        }
+        if(result.checksum!==checksum)fail('Weights could not be verified. Reopen the app.');
+        state=result;
+      }
+    }else{
+      const info={auth:auth.auth,locked:true,id:encode(crypto.getRandomValues(new Uint8Array(16))),name,checksum};
+      if(navigator.storage?.persist)await navigator.storage.persist().catch(()=>false);
+      await local('save',{info,bytes,parent:auth.parent});state=info;
+    }
+    return state;
+  }
+  async function getBytes(original,progress,file){
+    const info=await status();
+    if(!info.name)return original(file);
+    if(file)fail('Use Weights to change your active checkpoint.');
+    progress('Opening saved weights…');
+    const value=disk?await request('data/'+info.id):await local('payload');
+    if(!value)fail('Weights are missing. Reapply your .pth in Weights.');
+    const data=disk?value:new Uint8Array(await value.arrayBuffer());
+    if(data.length!==size||await hash(data)!==info.checksum)fail('Weights changed or could not be verified. Reopen the app or reapply your .pth.');
+    return data;
+  }
+  return {status,authorize,save,getBytes,active:()=>!!state?.name,disk};
+})();

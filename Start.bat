@@ -14,7 +14,32 @@ if exist "%LOCALAPPDATA%\Programs\Microsoft VS Code\Code.exe" set "EDITOR_EXE=%L
 if defined EDITOR_EXE start "" "%EDITOR_EXE%" "%CD%"
 if not defined EDITOR_EXE start "" "%SystemRoot%\explorer.exe" "%CD%"
 
-rem Open the complete translator directly. No Python, server or port is required.
+rem Store weights outside the project so extracting an update does not wipe them.
+if not exist "launch.py" goto standalone
+py -3 -c "import sys;sys.exit(sys.version_info < (3,8))" >nul 2>&1
+if not errorlevel 1 goto python_launcher
+python -c "import sys;sys.exit(sys.version_info < (3,8))" >nul 2>&1
+if not errorlevel 1 goto python_direct
+goto standalone
+
+:python_launcher
+py -3 "launch.py"
+if errorlevel 1 goto startup_error
+goto done
+
+:python_direct
+python "launch.py"
+if errorlevel 1 goto startup_error
+goto done
+
+:startup_error
+echo Could not open the local model store. Check the message above.
+echo Open Open-Transformer.html to use separate browser storage.
+pause
+goto done
+
+:standalone
+rem Without Python the same UI saves the model in the browser profile.
 set "BROWSER_EXE="
 if exist "%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe" set "BROWSER_EXE=%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe"
 if exist "%ProgramFiles%\Microsoft\Edge\Application\msedge.exe" set "BROWSER_EXE=%ProgramFiles%\Microsoft\Edge\Application\msedge.exe"

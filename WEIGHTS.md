@@ -1,16 +1,18 @@
-# Changing your Transformer weights
+# Local Transformer weights
 
-Extract the ZIP and double-click Start.bat. You can also open Open-Transformer.html in Chrome or Edge.
+Extract the project and double-click **Start.bat**. When Python 3.8 or newer is available, the launcher opens Transformer Lab on your computer and stores model updates under `%LOCALAPPDATA%\TransformerLab\active.model`. Keep the launcher window open while you translate. No package installation or website account is required.
 
-1. Click **Weights** at the top and choose **Open private manager**.
-2. Sign in to the private site with your account. Enter your owner password and select **Unlock weights**.
-3. Choose a PyTorch .pth file and select **Check weights**. Use the same Transformer architecture, vocabulary and tokenizers. Save the FP32 model with `torch.save(model.state_dict(), "new_weights.pth")`.
-4. Read the sample translation. Select **Activate on private site** to replace the site model.
-5. Select **Save for laptop**. Keep this signed .tlw file private. It contains the model weights and is not encrypted.
-6. Return to the laptop app. Under **Weights**, choose the .tlw file, enter your password and click **Verify update**, then **Install on this laptop**.
+1. Click **Weights** at the top.
+2. Select the new **.pth** file from your computer. Use an FP32 state dictionary from the same Transformer and tokenizers, saved with `torch.save(model.state_dict(), "better.pth")`.
+3. Enter the owner password and select **Apply weights**. On a fresh copy from public GitHub, set and confirm your own local password with your first successful update.
+4. Once you see **New weights saved and active**, click **Done**. Translate as usual. Launch the same way next time to reuse the saved model.
 
-The site and the laptop keep separate copies. The laptop uses the installed update in the same browser profile. If the browser has limited storage, the app remembers the approval and may ask you to select the same .tlw file when you reopen it. If you clear the browser’s data, move the HTML file or change browsers, you may need to import the signed file again.
+The app checks all 257 tensors and tests a translation before saving. A wrong password, invalid checkpoint or failed write leaves the previous saved model in place. It switches to the selected file without scoring training quality. Keep your source .pth as a backup. To switch back manually, select **Restore original weights** and enter your password.
 
-To revert, choose **Restore original weights** in the Weights panel on the device or site you want to reset. The original model downloads from GitHub when needed. The small .pth file inside a GitHub source ZIP can be a Git LFS pointer. The actual checkpoint is about 285 MB.
+The Windows launcher keeps the saved model when you close the browser, restart the laptop or download a newer version of the project. The original model is fetched from GitHub if needed. A small Git LFS pointer in a source ZIP is not the full checkpoint.
 
-The private site keeps the active version. Keep your own .pth files if you want to use an older version again. Anyone who controls your laptop files or browser profile can edit or clear local data. Keep your Windows account private.
+## Opening the HTML directly
+
+Double-clicking Open-Transformer.html also works, including on systems without Python. This mode keeps its own copy in browser storage. Use the same browser profile and file location. Clearing site data, using a private window or running out of browser storage can remove or prevent a browser-only save. Use Start.bat with Python for storage independent of the browser.
+
+The password protects changes through the app. Keep your Windows account and files private. Anyone who controls the files can modify or remove them. Keep personal checkpoints and password settings out of public commits.

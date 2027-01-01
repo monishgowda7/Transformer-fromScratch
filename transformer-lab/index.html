@@ -10,9 +10,13 @@
   <link rel="stylesheet" href="./lab.css">
   <script src="./model.js" defer></script>
   <script src="./examples.js" defer></script>
+  <link rel="stylesheet" href="./weights.css">
+  <script src="./checkpoint.js" defer></script>
+  <script src="./weights.js" defer></script>
   <script src="./engine.js" defer></script>
   <script src="./cylinder.js" defer></script>
   <script src="./lab.js" defer></script>
+  <script src="./panel.js" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -22,6 +26,7 @@
     <nav id="crumbs" aria-label="Model path"></nav>
     <div class="top-actions">
       <button id="guide" aria-label="Guide" class="guide button" title="How to use the lab"><i data-icon="book"></i><span>Guide</span></button>
+      <button id="weights" class="button source" aria-label="Manage model weights" title="Manage model weights">Weights</button>
       <button id="source" class="button source" aria-label="View code" title="View PyTorch code"><i data-icon="code"></i><span>View code</span></button>
     </div>
   </header>
@@ -33,7 +38,7 @@
         <form id="input-card" class="card french" autocomplete="off">
           <div class="text-field">
             <label for="french"><span class="flag fr"></span>French</label>
-            <input type="text" id="french" maxlength="300" lang="fr" value="La vie est belle." placeholder="French text" spellcheck="false" autocapitalize="sentences" enterkeyhint="go">
+            <textarea rows="1" id="french" lang="fr" placeholder="French text" spellcheck="false" autocapitalize="sentences" enterkeyhint="go">La vie est belle.</textarea>
           </div>
           <div class="card-actions">
             <button id="shuffle" type="button" class="icon" data-tip="Try another example" aria-label="Try another example"><i data-icon="shuffle"></i></button>

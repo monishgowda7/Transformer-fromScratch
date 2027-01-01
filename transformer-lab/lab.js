@@ -139,6 +139,7 @@ function render(){
   if(note)note.onclick=()=>openUnit($('.cylinder',scene));
   Cylinder.attach();bindOpen();
   resetZoom();
+  fitSentences();
   drawLines();
   if(view==='transformer' && previous==='overview' && !paused) {
     // Draw the wires at their final positions, then reveal the split.
@@ -235,8 +236,35 @@ world.addEventListener('pointerdown',e=>{
 });
 world.addEventListener('pointermove',e=>{if(drag){dx=e.clientX-drag[0];dy=e.clientY-drag[1];setZoom(scale)}});
 world.addEventListener('lostpointercapture',()=>{drag=null;world.classList.remove('dragging')});
-new ResizeObserver(()=>{setZoom(scale);drawLines()}).observe(world);
-document.fonts.ready.then(drawLines);
+function fitSentences(){
+  const workspace=$('#workspace'),top=$('#input-card'),bottom=$('#output-card');
+  if(top.hidden){workspace.style.removeProperty('min-height');world.classList.remove('long-text');return}
+  const wide=french.value.length>23||french.value.includes('\n')||english.textContent.length>26||english.textContent.includes('\n');
+  world.classList.toggle('long-text',wide);
+  function measure(){
+    french.style.height='0px';
+    french.style.height=(french.scrollHeight+1)+'px';
+  }
+  measure();
+  if(!wide&&(top.offsetHeight>parseFloat(getComputedStyle(top).minHeight)+6||
+       bottom.offsetHeight>parseFloat(getComputedStyle(bottom).minHeight)+6)){
+    world.classList.add('long-text');measure();
+  }
+  if(world.classList.contains('long-text')){
+    const padding=2*top.offsetTop,used=top.offsetHeight+bottom.offsetHeight+padding;
+    const extra=workspace.clientHeight-world.clientHeight;
+    const gap=view==='transformer'?310:300;
+    workspace.style.minHeight=Math.max(535,used+gap+extra)+'px';
+    world.style.setProperty('--middle',Math.max(gap,world.clientHeight-used)+'px');
+    world.style.setProperty('--shift',((top.offsetHeight-bottom.offsetHeight)/2)+'px');
+  }else workspace.style.removeProperty('min-height');
+  drawLines();
+}
+new ResizeObserver(()=>{setZoom(scale);fitSentences();drawLines()}).observe(world);
+document.fonts.ready.then(fitSentences);
+french.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('#input-card').requestSubmit()}
+});
 function setMotion(state){
   paused=state;document.body.classList.toggle('paused',state);Cylinder.pause(state);
   const b=$('#motion');
@@ -267,8 +295,7 @@ function textResult(text,mode=''){
   $('#copy').hidden=$('#listen').hidden=mode==='missing';
   $('#copy').disabled=$('#listen').disabled=mode!=='delivered';
   if(!('speechSynthesis' in window))$('#listen').hidden=true;
-  if(mode==='stream'){english.scrollLeft=english.scrollWidth;english.scrollTop=english.scrollHeight}
-  else{english.scrollTop=0;english.scrollLeft=0}
+  fitSentences();
 }
 function clearPending(){
   generation++;ModelEngine.stop();window.speechSynthesis?.cancel();
@@ -281,7 +308,7 @@ async function translate(word,file){
   clearPending();
   const request=generation, input=french.value.trim();
   if(!input){french.focus();return}
-  french.scrollLeft=0;
+  fitSentences();
   textResult(ModelEngine.ready?'Translating…':'Opening model…','wait');
   english.setAttribute('aria-busy','true');
   world.classList.add('busy');$('#translate').disabled=true;
@@ -478,12 +505,12 @@ function showExamples(){
   dialog('examples','French to English',`
     <div class="intro">
       <a class="code-category" href="${reference.source}" target="_blank" rel="noopener noreferrer">${icon('code')}monishgowda7 / Transformer-fromScratch</a>
-      <p>${local?'The local PyTorch server runs the notebook’s translate_text function. Keep its terminal open while translating.':'The first translation loads the 285 MB checkpoint from GitHub. The model runs in this browser and can reuse the weights when storage is available. Your sentence stays on this device.'}</p>
-      ${local?'':'<button class="button source" id="select-weights">Choose local .pth file</button>'}
+      <p>${local?'The local PyTorch server runs the notebook’s translate_text function. Keep its terminal open while translating.':'Translation runs on this laptop. Use Weights to replace your model. If the original model download fails, you can select its 285 MB file below.'}</p>
+      ${local?'':'<button class="button source" id="select-weights">Choose original .pth file</button>'}
     </div>
     <div class="table-head"><span>Try a French sentence</span></div>
     <div id="example-list"></div>`);
-  if(!local)$('#select-weights').onclick=()=>$('#weight-picker').click();
+  if(!local)$('#select-weights').onclick=()=>{if(Weights.active())$('#weights').click();else $('#weight-picker').click()};
   const results=$('#example-list');
   for(const sentence of prompts){
     const b=document.createElement('button');b.lang='fr';b.textContent=sentence;

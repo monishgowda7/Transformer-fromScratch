@@ -14,12 +14,12 @@
 html,body{margin:0;padding:0;min-height:100%;overscroll-behavior:none}
 body{overflow:hidden}
 [hidden]{display:none!important}
-a,button,input{color:inherit;font:inherit;touch-action:manipulation}
+a,button,input,textarea{color:inherit;font:inherit;touch-action:manipulation}
 button,a{cursor:pointer;-webkit-tap-highlight-color:transparent}
 button{border:0;padding:0;background:none;transition:background .18s,color .18s,border-color .18s,box-shadow .18s,opacity .18s}
 a{text-decoration:none}
 button:disabled{opacity:.47;cursor:default}
-input{min-width:0;border:none;background:none;padding:0;outline:none}
+input,textarea{min-width:0;border:none;background:none;padding:0;outline:none}
 button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #1a67eb;outline-offset:4px;border-radius:8px}
 button:focus:not(:focus-visible){outline:none}
 svg{display:block;flex:none}
@@ -80,10 +80,10 @@ label[for=french]{cursor:text}
 .flag{display:inline-block;width:20px;height:14px;overflow:hidden;border-radius:3px;box-shadow:0 0 0 .5px #a3cbff25}
 .flag.fr{background:linear-gradient(to right,#2158e2 0 33.3%,white 33.3% 66.6%,#f43c4e 66.6%)}
 .flag.uk svg{width:100%;height:100%}
-.text-field input,.text-field output{line-height:1.25;min-height:1.25em;font-size:clamp(1.25rem,2.8cqh,1.53rem);font-weight:400;letter-spacing:-.028em;caret-color:#245be5;user-select:text}
-.text-field input::placeholder,.text-field output.wait{color:#6a7b95}
-.text-field output{display:block;white-space:nowrap;max-width:100%;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#a5b5d0 transparent}
-.text-field output.small,.text-field input.small{font-size:1.08rem;letter-spacing:-.015em}
+.text-field textarea,.text-field output{line-height:1.25;min-height:1.25em;font-size:clamp(1.25rem,2.8cqh,1.53rem);font-weight:400;letter-spacing:-.028em;caret-color:#245be5;user-select:text}
+.text-field textarea::placeholder,.text-field output.wait{color:#6a7b95}
+.text-field output{display:block;max-width:100%}
+.text-field output.small,.text-field textarea.small{font-size:1.08rem;letter-spacing:-.015em}
 .text-field output.missing{font-size:.97rem;white-space:normal;color:#924619}
 .card-actions{gap:7px}
 .card-actions .icon{width:40px;height:40px;color:#576b8a}
@@ -198,8 +198,8 @@ label[for=french]{cursor:text}
   .card-actions .icon{width:34px;height:40px}
   .primary{height:41px;padding:0 13px;font-size:.9rem}
   .text-field{gap:5px}.text-field label{font-size:.83rem}
-  .text-field input,.text-field output{font-size:1.27rem}
-  .text-field input.small,.text-field output.small{font-size:1rem}
+  .text-field textarea,.text-field output{font-size:1.27rem}
+  .text-field textarea.small,.text-field output.small{font-size:1rem}
   .cylinder-pair{gap:18cqw}
   .branch-label{font-size:clamp(.75rem,3.2cqw,.875rem)}
   .cylinder-pair .cylinder .caption{font-size:clamp(1rem,4.88cqw,1.48rem)}
@@ -221,7 +221,7 @@ label[for=french]{cursor:text}
   .primary{gap:5px;padding:0 11px}
   .primary svg{width:14px}
   .french .card-actions{gap:6px}
-  .text-field output{white-space:normal;font-size:1.2rem;max-height:2.5em;overflow:auto}
+  .text-field output{white-space:normal;font-size:1.2rem;max-height:none;overflow:visible}
   .text-field output.small,.text-field output.missing{font-size:1rem}
 }
 @media(max-width:380px){
@@ -410,7 +410,7 @@ pre code{font:inherit;counter-reset:line}
 #load-meter{position:absolute;bottom:0;left:14px;right:14px;height:3px;background:#deebff;border-radius:5px;overflow:hidden}
 #load-meter span{display:block;height:100%;background:linear-gradient(90deg,#009dff,#294dff 60%,#9b4df3);transition:width .15s linear}
 .text-field output.stream{color:#6340bc}
-.text-field output.small,.text-field output.missing{white-space:pre-wrap;line-height:1.24;overflow-wrap:anywhere;max-height:2.5em;overflow:auto;font-size:1rem}
+.text-field output.small,.text-field output.missing{white-space:pre-wrap;line-height:1.24;overflow-wrap:anywhere;max-height:none;overflow:visible;font-size:1rem}
 #cell-source{font:400 .85rem/1.45 var(--mono);padding:6px 26px 6px 9px;border:1px solid #c9d9f4;background:#fff;color:#24457e;border-radius:8px;min-width:0;max-width:calc(100% - 116px);text-overflow:ellipsis}
 #cell-source:focus-visible{outline:2px solid #1e5ded;outline-offset:2px}
 a.code-category{width:fit-content;max-width:100%;overflow-wrap:anywhere;line-height:1.4}
@@ -452,4 +452,32 @@ a.code-category:hover{text-decoration:underline}
  #motion{width:29px}.dock{left:7px;gap:3px}
  #model-meta{right:7px}
  .french .primary{padding-inline:9px}
+}
+
+/* Keep both sentences in the document flow, including long words and line breaks. */
+body:not(.deep){overflow-y:auto}
+#world .card{height:auto;min-height:var(--io-h);padding-block:13px}
+#world .text-field :is(textarea,output){
+  display:block;width:100%;box-sizing:border-box;white-space:pre-wrap;overflow-wrap:anywhere;
+  word-break:normal;max-height:none;line-height:1.35;overflow:visible
+}
+#world textarea#french{resize:none;overflow:hidden;background:transparent}
+#french:focus-visible{outline:0}
+#world.long-text .card{width:min(92cqw,690px)}
+#world.long-text>*{--io-pad:clamp(24px,5.25vh,58px);--io-h:clamp(76px,10.5vh,98px)}
+#world.long-text #scene{
+  --core:min(52cqw,510px,calc((var(--middle) - 92px) / .825));
+  --unit:min(31cqw,391px,calc((var(--middle) - 137px) / .825))
+}
+.long-text :is(.cluster,.cylinder-pair){position:relative;top:var(--shift)}
+.long-text :is(.link-label,.prompt){margin-top:var(--shift)}
+@media(min-width:1061px) and (max-width:1260px){#world.long-text .card{width:min(59cqw,660px)}}
+@media(max-width:760px){
+  #world.long-text #scene{--core:min(76cqw,395px,calc((var(--middle) - 110px) / .825));--unit:min(34cqw,calc((var(--middle) - 133px) / .825))}
+  #world.long-text .card{width:min(92cqw,570px)}
+}
+@media(max-width:570px){
+  #world.long-text .card{flex-wrap:wrap;gap:9px}
+  #world.long-text .text-field{flex-basis:100%}
+  #world.long-text .card-actions{margin-left:auto}
 }

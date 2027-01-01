@@ -1,0 +1,244 @@
+"""Use the browser UI with a durable, local-only weights store. Python 3.8+, no packages."""
+import base64
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import struct
+import tempfile
+import threading
+import time
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import unquote
+
+SIZE = 285268020
+STEP = 8*1024*1024
+ROOT = Path(__file__).resolve().parent
+HOME = Path(os.environ.get('LOCALAPPDATA') or Path.home() / '.local' / 'share') / 'TransformerLab'
+LOCK = threading.Lock()
+
+
+def b64(value):
+    return base64.b64encode(value).decode('ascii')
+
+
+def reason(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def derive(password, salt):
+    return b64(hashlib.pbkdf2_hmac('sha256', password.encode(), base64.b64decode(salt), 600000))
+
+
+def metadata(reader):
+    header = reader.read(4)
+    reason(len(header) == 4, 'Saved model metadata is incomplete.')
+    length, = struct.unpack('<I', header)
+    reason(0 < length <= 8192, 'Invalid model metadata.')
+    return json.loads(reader.read(length))
+
+
+def public(info):
+    return dict(id=info.get('id', ''), name=info.get('name', ''),
+                checksum=info.get('checksum', ''), locked=bool(info.get('auth')))
+
+
+class Store:
+    def __init__(self, directory, preset):
+        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self.file = directory / 'active.model'
+        self.preset = preset
+        self.approvals = {}
+        self.pending = None
+        self.failures = []
+
+    def read(self):
+        if self.file.exists():
+            with self.file.open('rb') as f:
+                return metadata(f)
+        return {'auth': self.preset}
+
+    def unlock(self, request):
+        now = time.monotonic()
+        self.failures = [t for t in self.failures if t > now - 60]
+        reason(len(self.failures) < 5, 'Too many attempts. Wait one minute.')
+        old = self.read()
+        reason(old.get('id', '') == request.get('expected'), 'Model changed. Reopen Weights.')
+        password = request.get('password')
+        reason(isinstance(password, str) and 0 < len(password) <= 255, 'Enter the owner password.')
+        current = old.get('auth')
+        salt = current['salt'] if current else b64(secrets.token_bytes(16))
+        proof = derive(password, salt)
+        if current and not hmac.compare_digest(proof, current['proof']):
+            self.failures.append(now)
+            raise ValueError('Incorrect password. No weights were changed.')
+        self.failures.clear()
+        self.discard()
+        token = secrets.token_urlsafe(32)
+        self.approvals = {token: (now + 900, old.get('id'), {'salt': salt, 'proof': proof})}
+        return {'token': token}
+
+    def discard(self):
+        if self.pending:
+            path = self.pending['temp']
+            self.pending = None
+            if path.exists():
+                path.unlink()
+
+    def replace(self, action, headers, stream):
+        token = headers.get('X-Lab-Approval', '')
+        grant = self.approvals.get(token)
+        reason(grant and grant[0] > time.monotonic(), 'Enter your password again.')
+        reset = action == 'reset'
+        try:
+            offset = int(headers.get('X-Offset', '0'))
+            expected = 0 if reset else min(STEP, SIZE-offset)
+            reason(0 <= offset < SIZE and int(headers.get('Content-Length', '-1')) == expected,
+                   'Incomplete checkpoint. No weights were changed.')
+            if offset == 0:
+                self.discard()
+                name = unquote(headers.get('X-Model-Name', ''))
+                checksum = headers.get('X-Model-Hash', '')
+                if reset:
+                    reason(not name and not checksum, 'Invalid restore request.')
+                else:
+                    reason(re.fullmatch(r'[^/\\\x00-\x1f]{1,255}\.pth', name, re.I), 'Choose a .pth file.')
+                    reason(len(checksum) == 44*((SIZE+STEP-1)//STEP), 'Invalid model checksum.')
+                info = dict(auth=grant[2], id=secrets.token_hex(16), name=name, checksum=checksum)
+                header = json.dumps(info).encode()
+                with tempfile.NamedTemporaryFile(dir=self.file.parent, delete=False) as f:
+                    self.pending = dict(temp=Path(f.name), offset=0, info=info)
+                    f.write(struct.pack('<I', len(header)) + header)
+            job = self.pending
+            reason(job and job['offset'] == offset, 'Incomplete checkpoint. Please retry.')
+            with job['temp'].open('ab') as output:
+                if not reset:
+                    chunk = stream.read(expected)
+                    reason(len(chunk) == expected, 'Transfer interrupted. Your previous model is unchanged.')
+                    index = offset//STEP*44
+                    proof = job['info']['checksum'][index:index+44]
+                    reason(hmac.compare_digest(b64(hashlib.sha256(chunk).digest()), proof),
+                           'Checkpoint verification failed. Your previous model is unchanged.')
+                    output.write(chunk)
+                    job['offset'] += len(chunk)
+                    if job['offset'] < SIZE:
+                        return {'saved': job['offset']}
+                output.flush()
+                os.fsync(output.fileno())
+            reason(self.read().get('id') == grant[1], 'Model changed. Reopen Weights.')
+            os.replace(job['temp'], self.file)
+            self.pending = None
+            self.approvals.clear()
+            return public(job['info'])
+        except Exception:
+            self.discard()
+            self.approvals.clear()
+            raise
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def begin(self, kind, size, code=200):
+        self.send_response(code)
+        self.send_header('Content-Type', kind)
+        self.send_header('Content-Length', str(size))
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('Referrer-Policy', 'no-referrer')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('Cross-Origin-Resource-Policy', 'same-origin')
+        self.end_headers()
+
+    def reply(self, data, status=200):
+        body = json.dumps(data).encode()
+        self.begin('application/json', len(body), status)
+        self.wfile.write(body)
+
+    def handle_local(self):
+        self.connection.settimeout(150)
+        server = self.server
+        host = self.headers.get('Host', '')
+        if host != server.authority or not self.path.startswith(server.prefix):
+            return self.reply({'error': 'Open with Start.bat.'}, 404)
+        action = self.path[len(server.prefix):]
+        if self.command == 'GET' and not action:
+            self.begin('text/html; charset=utf-8', len(server.page))
+            self.wfile.write(server.page)
+            return
+        if self.headers.get('X-Lab-Request') != 'model' or (
+                self.command == 'POST' and self.headers.get('Origin') != 'http://' + host):
+            return self.reply({'error': 'Local requests only.'}, 403)
+        store = server.store
+        if self.command == 'GET' and action == 'status':
+            return self.reply(public(store.read()))
+        if self.command == 'GET' and action.startswith('data/'):
+            with store.file.open('rb') as f:
+                info = metadata(f)
+                reason(info['name'] and action == 'data/' + info['id'], 'Model changed. Reload the app.')
+                reason(os.fstat(f.fileno()).st_size == f.tell()+SIZE, 'Weights are incomplete.')
+                self.begin('application/octet-stream', SIZE)
+                while True:
+                    chunk = f.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+            return
+        if self.command == 'POST':
+            with LOCK:
+                if action == 'unlock':
+                    n = int(self.headers.get('Content-Length', '0'))
+                    reason(0 < n < 4096, 'Invalid password request.')
+                    payload = json.loads(self.rfile.read(n))
+                    reason(isinstance(payload, dict), 'Invalid password request.')
+                    return self.reply(store.unlock(payload))
+                if action in ('install', 'reset'):
+                    return self.reply(store.replace(action, self.headers, self.rfile))
+        return self.reply({'error': 'Unknown operation.'}, 404)
+
+    def do_GET(self):
+        try:
+            self.handle_local()
+        except (ConnectionError, TimeoutError):
+            pass
+        except (ValueError, KeyError, TypeError) as exc:
+            self.reply({'error': str(exc)[:160]}, 400)
+        except OSError:
+            self.reply({'error': 'Weights could not be read or saved. Check local disk space.'}, 500)
+
+    do_POST = do_GET
+
+
+def create(directory=HOME, root=ROOT, port=0, handler=Handler):
+    page = (root/'Open-Transformer.html').read_text(encoding='utf-8')
+    marker = 'const diskEndpoint=null;'
+    if page.count(marker) != 1:
+        raise RuntimeError('This launcher needs its matching Open-Transformer.html.')
+    cfg = re.search(r'const preset=(null|\{[^\n]+?\});', page)
+    preset = json.loads(cfg.group(1))
+    server = ThreadingHTTPServer(('127.0.0.1', port), handler)
+    server.store = Store(directory, preset)
+    server.authority = '127.0.0.1:' + str(server.server_port)
+    server.prefix = '/' + secrets.token_urlsafe(24) + '/'
+    page = page.replace(marker, 'const diskEndpoint='+json.dumps(server.prefix)+';')
+    server.page = page.replace(cfg.group(0), 'const preset=null;').encode()
+    return server
+
+
+if __name__ == '__main__':
+    with create() as app:
+        url = 'http://' + app.authority + app.prefix
+        print('Transformer Lab is running on this computer. Keep this window open.')
+        print('If the browser does not open, use', url)
+        threading.Timer(0.25, lambda: webbrowser.open(url)).start()
+        try:
+            app.serve_forever()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            app.store.discard()
