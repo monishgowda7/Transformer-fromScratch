@@ -464,6 +464,62 @@ a.code-category:hover{text-decoration:underline}
  .french .primary{padding-inline:9px}
 }
 
+/* Owner's model manager */
+#weights{color:#154eb9;background:#eff5ff;border-color:#c6dafd;position:relative}
+#weights:hover{background:#e2eeff;border-color:#a7c4f7}
+#weights.custom-model::after{content:"";position:absolute;right:-3px;top:-3px;border-radius:50%;background:#02947d;width:10px;height:10px;border:2px solid #fff}
+dialog.weights-panel{width:min(458px,calc(100vw - 24px))}
+.weights-panel .sheet{overflow:auto;overscroll-behavior:contain}
+.weights-panel .dialog-head{padding:21px 24px 14px}
+.wbody{padding:0 24px 24px;min-width:0;font-size:1rem;color:var(--muted);line-height:1.55}
+.wbody p{margin:0;overflow-wrap:anywhere}
+.wbody code{font-family:var(--mono);color:#1a4ea2;font-size:.91em}
+.wactive{display:flex;gap:13px;align-items:center;padding:15px;border:1px solid #d6e5fc;border-radius:14px;background:linear-gradient(112deg,#eaf4ff,#f7f7ff)}
+.wactive i{flex:none;width:42px;height:42px;display:grid;place-items:center;color:#1c64e3;background:#fff;border:1px solid #daebff;border-radius:13px;box-shadow:0 3px 8px #4387ca12}
+.wactive svg{width:23px;height:23px}
+.wkicker{color:#1e60ca;font-weight:700;letter-spacing:.09em;text-transform:uppercase;font-size:.75rem}
+#wname{color:var(--ink);display:block;font-size:.93rem;letter-spacing:-.018em;overflow-wrap:anywhere}
+#wmeta,.wsample small{display:block;font-size:.8rem}
+.wform,#wcontrols{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+#wcontrols:not(:empty){margin-top:17px}
+#wcontrols.working{opacity:.54}
+.wbody .button{height:43px;width:100%}
+.wlabel{margin-bottom:-6px;color:#25395d;font-size:.9rem;font-weight:700}
+#wpassword{background:white;border:1px solid #cdd9eb;padding:11px 13px;color:var(--ink);border-radius:10px;min-height:44px;font-size:1rem}
+#wpassword:focus,.wpick:focus-within{border-color:#4586ee;box-shadow:0 0 0 3px #1c6ee314}
+.wpick{display:flex;gap:9px;justify-content:center;align-items:center;position:relative;overflow:hidden;background:#f6faff;color:#2054ad;border:1.5px dashed #a1bfe8;border-radius:12px;cursor:pointer;padding:16px 12px;font-weight:700;font-size:.88rem}
+.wpick:hover{background:#eff5ff}
+.wpick svg{width:20px;height:20px}
+.wpick span{overflow-wrap:anywhere}
+.wpick input{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;opacity:0}
+.wbody .wlink{color:var(--blue)}
+.wbody .wreset{width:fit-content;justify-self:center;padding:6px 4px;color:#4d6083;font-size:.86rem}
+.wbody .wreset:hover{text-decoration:underline}
+.wsample{padding:15px;background:#f2faf7;border:1px solid #c9eee2;border-radius:12px}
+.wsample strong,.wsuccess{color:#007965}
+.wsample .wfilename{font-size:.84rem;margin:2px 0 12px;padding-bottom:12px;border-bottom:1px solid #d5e9e4}
+.wsample .wtranslation{color:var(--ink);font-size:1.16rem;font-weight:700;line-height:1.32;margin-top:4px;max-height:6.7em;overflow:auto}
+#wwork{margin-top:15px}
+.wrow{display:flex;justify-content:space-between;align-items:center;color:#2355ac;font-size:.87rem}
+#wwork progress{accent-color:var(--blue);width:100%;height:9px;display:block;margin-top:7px}
+.wbody .wmessage{margin-top:13px;border-radius:10px;background:#ecf5ff;color:#20549e;font-size:.87rem;padding:11px 13px}
+.wbody .werror{background:#fff1f2;color:#a2213a}
+@media(max-width:1060px){
+  .top-actions #weights{width:39px;padding:0}
+  .top-actions #weights span{display:none}
+}
+@media(max-width:470px){
+  .weights-panel .dialog-head{padding:15px 17px 12px}
+  .wbody{padding:0 17px 17px}
+  .wactive{padding:11px;gap:10px}
+  .wactive i{width:35px;height:35px}
+}
+@media(max-width:375px){
+  .top-actions{gap:3px}
+  .top-actions #weights,.top-actions .source,.top-actions .guide{width:33px}
+  .brand{font-size:1.07rem;gap:5px}
+}
+@media(max-width:320px){.brand img{display:none}}
 </style>
   
   
@@ -479,6 +535,7 @@ a.code-category:hover{text-decoration:underline}
     <nav id="crumbs" aria-label="Model path"></nav>
     <div class="top-actions">
       <button id="guide" aria-label="Guide" class="guide button" title="How to use the lab"><i data-icon="book"></i><span>Guide</span></button>
+      <button type="button" class="button source" id="weights" aria-label="Manage model weights" title="Manage model weights">Weights</button>
       <button id="source" class="button source" aria-label="View code" title="View PyTorch code"><i data-icon="code"></i><span>View code</span></button>
     </div>
   </header>
@@ -561,9 +618,184 @@ const prompts=[
 
 </script>
 <script>
+// Release verification is public. The signing key and password verifier stay on the owner's server.
+const Weights=(()=>{
+  const online=false,site="https://transformer-lab-fr-en.duskycloth513.chatgpt.site",pub={"kty": "EC", "x": "HT2r5_UuChcUNHC4ozlyQFxHfHXMi7AO-9JWJcQXhrM", "y": "GmUAKBFK_k96IrqS2MnCvbFT7YJ6PGQeSJT7qM600pU", "crv": "P-256"};
+  const size=285268020,step=8388608,parts=Math.ceil(size/step);
+  const enc=new TextEncoder(),decode=a=>new TextDecoder('utf-8',{fatal:true}).decode(a);
+  const from64=t=>Uint8Array.from(atob(t),ch=>ch.charCodeAt(0));
+  const hex=a=>Array.from(new Uint8Array(a),n=>n.toString(16).padStart(2,'0')).join('');
+  const sha=async a=>hex(await crypto.subtle.digest('SHA-256',a));
+  const guard=(v,msg='This laptop update is invalid. Export it again from the private site.')=>{if(!v)throw Error(msg)};
+  const authKey=()=>crypto.subtle.importKey('jwk',pub,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
+  async function check(info,password){
+    const m=info?.manifest;
+    guard(m?.format==='TL1'&&m.size===size&&Array.isArray(m.parts)&&m.parts.length===parts&&
+      m.parts.every(x=>/^[a-f0-9]{64}$/.test(x))&&/^[a-f0-9-]{36}$/.test(m.id)&&typeof m.name==='string'&&m.name.length<=110);
+    const key=await authKey(),msg=JSON.stringify(m);
+    const valid=(what,s)=>crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},key,from64(s),enc.encode(what));
+    guard(await valid('TL1|'+msg,info.signature));
+    if(password!==undefined){
+      const raw=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveBits']);
+      const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:from64(info.salt),iterations:600000,hash:'SHA-256'},raw,256);
+      const proof=btoa(String.fromCharCode(...new Uint8Array(bits)));
+      guard(await valid('TL1-lock|'+proof+'|'+msg,info.unlock),'Incorrect password or invalid approval.');
+    }
+    return m;
+  }
+  async function api(path,body,approval='',binary=false){
+    if(!online)throw Error('Open the private manager to upload a checkpoint.');
+    const options={cache:'no-store',credentials:'same-origin',redirect:'error',headers:{}};
+    if(body!==undefined){
+      options.method='POST';
+      options.headers={'Content-Type':binary?'application/octet-stream':'application/json','X-Model-Action':'weights','X-Model-Approval':approval};
+      options.body=binary?body:JSON.stringify(body);
+    }
+    const r=await fetch('/api/'+path,options).catch(()=>{throw Error('Cannot reach the private site. Check your sign-in and connection.')});
+    if(path.startsWith('model/')&&r.ok)return new Uint8Array(await r.arrayBuffer());
+    const d=await r.json().catch(()=>{throw Error('Sign in to your private site and retry.')});
+    guard(r.ok,d.error||'The request failed. Retry on your private site.');
+    return d;
+  }
+  const storageError='Unable to save on this device. Open the HTML in a regular Chrome or Edge window and check free space.';
+  function store(action,value){
+    return new Promise((resolve,reject)=>{
+      const fail=()=>reject(Error(storageError));
+      let req;
+      try{req=indexedDB.open('transformer-lab-private-v1',1)}catch{return fail()}
+      req.onupgradeneeded=()=>req.result.createObjectStore('model');
+      req.onerror=fail;req.onblocked=fail;
+      req.onsuccess=()=>{
+        const db=req.result;
+        try{
+          const tx=db.transaction('model',action==='get'?'readonly':'readwrite');
+          const s=tx.objectStore('model');
+          const op=action==='put'?s.put(value,'active'):action==='get'?s.get('active'):s.delete('active');
+          tx.oncomplete=()=>{db.close();resolve(op.result||null)};
+          tx.onerror=tx.onabort=()=>{db.close();fail()};
+        }catch{db.close();fail()}
+      };
+    });
+  }
+  let record,reading;
+  async function current(refresh=false){
+    if(!refresh&&record!==undefined)return record;
+    if(reading)return reading;
+    reading=(async()=>{
+      let value;
+      if(online){
+        const {release}=await api('current');
+        value=release?{release}:null;
+      }else{
+        try{value=await store('get')}catch{value=null}
+      }
+      if(value){
+        await check(value.release);
+        if(value.linked&&record?.release.signature===value.release.signature&&record.blob)value.blob=record.blob;
+      }
+      return record=value;
+    })().finally(()=>{reading=null});
+    return reading;
+  }
+  async function download(source,progress){
+    const m=await check(source.release);
+    const data=new Uint8Array(size);
+    for(let i=0;i<parts;i++){
+      const begin=step*i,end=Math.min(size,begin+step);
+      const slice=source.blob?new Uint8Array(await source.blob.slice(begin,end).arrayBuffer()):await api('model/'+m.id+'/'+i);
+      guard(slice.length===end-begin&&await sha(slice)===m.parts[i],'Weights failed verification. Please retry or restore the original.');
+      data.set(slice,begin);progress('Loading saved weights',Math.round((i+1)*100/parts));
+    }
+    return data;
+  }
+  async function getBytes(original,progress,file){
+    const source=await current();
+    if(!source)return original(file);
+    guard(!file,'Restore the original in Weights before using its local file.');
+    if(source.linked&&!source.blob){
+      if(source.handle){
+        try{
+          if(await source.handle.queryPermission()!=='granted')await source.handle.requestPermission({mode:'read'});
+          await reconnect(source,await source.handle.getFile(),progress);
+        }catch{}
+      }
+      guard(source.blob,'Open Weights to reconnect your saved .tlw file.');
+    }
+    return download(source,progress);
+  }
+  async function apply(data,name,token,progress){
+    guard(data.byteLength===size);
+    const hashes=[];
+    for(let i=0;i<parts;i++)hashes.push(await sha(data.subarray(step*i,step*(i+1))));
+    await api('stage',{name,parts:hashes},token);
+    for(let i=0;i<parts;i++){
+      const bytes=data.subarray(step*i,step*(i+1));
+      let attempt=0;
+      for(;;){
+        try{await api('part/'+i,bytes,token,true);break}
+        catch(e){if(++attempt>=3)throw e;await new Promise(r=>setTimeout(r,900*attempt))}
+      }
+      progress('Uploading weights',Math.round((i+1)*100/parts));
+    }
+    progress('Verifying the upload',100);
+    const {release}=await api('activate',{},token);
+    const m=await check(release);
+    guard(m.parts.every((h,i)=>h===hashes[i]));
+    record={release};return release;
+  }
+  function pack(release,data){
+    const header=enc.encode(JSON.stringify(release)),prefix=new Uint8Array(8);
+    prefix.set(enc.encode('TLW1'));new DataView(prefix.buffer).setUint32(4,header.length,true);
+    return new Blob([prefix,header,data],{type:'application/octet-stream'});
+  }
+  async function unpack(file,password){
+    guard(file&&file.size>size+8&&file.size<=size+16384,'Choose the .tlw file exported on your private site.');
+    const prefix=await file.slice(0,8).arrayBuffer();
+    guard(decode(prefix.slice(0,4))==='TLW1');
+    const start=new DataView(prefix).getUint32(4,true)+8;
+    guard(file.size===start+size);
+    const release=JSON.parse(decode(await file.slice(8,start).arrayBuffer()));
+    await check(release,password);
+    return {release,blob:file.slice(start)};
+  }
+  async function reset(proof){
+    if(online)await api('reset',{},proof);
+    else{
+      const saved=await current(true);guard(saved);
+      await check(saved.release,proof);await store('remove');
+    }
+    record=null;
+  }
+  // A browser can have a small disk quota even if the laptop has plenty of space.
+  // Preserve the signed release and an optional file handle if a full copy will not fit.
+  async function install(candidate,handle){
+    try{await store('put',candidate)}
+    catch{
+      const small={release:candidate.release,linked:true};
+      if(handle){
+        try{await store('put',{...small,handle})}
+        catch{handle=null}
+      }
+      if(!handle)await store('put',small);
+      candidate={...candidate,linked:true,handle};
+    }
+    return record=candidate;
+  }
+  async function reconnect(saved,file,progress){
+    const next=await unpack(file);
+    guard(saved.linked&&next.release.signature===saved.release.signature,
+      'Choose the same signed file. To change weights, select Install another update and enter your password.');
+    const currentModel=await current();
+    guard(currentModel?.release.signature===saved.release.signature);
+    await download(next,progress);
+    saved.blob=next.blob;record=saved;
+  }
+  return {online,site,api,apply,pack,unpack,download,install,reconnect,current,getBytes,reset,get needsFile(){return !!(record?.linked&&!record.blob)}};
+})();
+
 'use strict';
 // All application code and the ONNX graph are embedded in this HTML.
-// Only the large checkpoint is read from GitHub or a user-selected local file.
+// The original GitHub model is the default until an owner-approved update is installed.
 const ModelEngine=(()=>{
   let active=0, model=null, queue=Promise.resolve(), runtime=null, notify=()=>{};
   function stop(){active++;notify=()=>{}}
@@ -620,7 +852,10 @@ async function translate({session,fr,en},sentence,emit=()=>{},cancelled=()=>fals
       try {
         const {logits}=await session.run({french_ids:src,english_prefix:tgt});
         const scores=logits.data, n=logits.dims[2], start=scores.length-n;
-        for(let i=1;i<n;i++)if(scores[start+i]>scores[start+token])token=i;
+        for(let i=0;i<n;i++){
+          if(!Number.isFinite(scores[start+i])){logits.dispose();throw Error('Invalid output from this checkpoint.')}
+          if(scores[start+i]>scores[start+token])token=i;
+        }
         logits.dispose();
       } finally {tgt.dispose()}
       if(token===end)break;
@@ -690,7 +925,7 @@ async function getWeights(file){
       }
       if(pos!==size)throw Error('Incomplete');
     }catch{
-      throw Error('Download failed. Retry or select your .pth file.');
+      throw Error('Download failed. Retry or select the original .pth file.');
     }finally{clearTimeout(timer)}
   }
   progress('Checking weights…');
@@ -699,11 +934,11 @@ async function getWeights(file){
   if(cache){try{await cache.put(cacheKey,new Response(bytes))}catch{}}
   return bytes;
 }
-async function init(file){
+async function init(file,provided){
   const [source,target,graph]=await Promise.all([
     getAsset('french_tokenizer.json','json'),getAsset('english_tokenizer.json','json'),
     getAsset('transformer.onnx','arrayBuffer')]);
-  const weights=await getWeights(file);
+  const weights=provided||await Weights.getBytes(getWeights,progress,file);
   progress('Starting model…');
   const session=await loadSession(new Uint8Array(graph),weights);
   const model={session,...tokenizers(source,target)};
@@ -730,7 +965,7 @@ async function init(file){
       }catch(error){
         if(!activeNow())return null;
         console.error('Translation error',error);
-        if(/^(Please |Choose |Download |Wrong |Open this )/.test(error.message))throw error;
+        if(/^(Please |Choose |Download |Wrong |Open this |Open Weights |Restore |Weights |Cannot reach |Sign in |Model changed|A model block|Weight storage)/.test(error.message))throw error;
         throw Error('Model could not load. Try desktop Chrome or Edge.');
       }
     }
@@ -738,7 +973,22 @@ async function init(file){
     queue=pending.catch(()=>{});
     return pending;
   }
-  return {run,stop,native:false,get ready(){return !!model}};
+  async function forget(){
+    stop();await queue;
+    const old=model;model=null;
+    if(old)await old.session.release();
+  }
+  async function probe(bytes){
+    await forget();
+    if(!runtime)runtime=await prepare();
+    const candidate=await runtime.init(null,bytes);
+    try{
+      const output=await runtime.translate(candidate,'La vie est belle.');
+      if(!output?.trim())throw Error('The preview returned no words. Check the checkpoint.');
+      return output;
+    }finally{await candidate.session.release()}
+  }
+  return {run,stop,forget,probe,native:false,get ready(){return !!model}};
 })();
 
 </script>
@@ -1514,8 +1764,8 @@ function showExamples(){
   dialog('examples','French to English',`
     <div class="intro">
       <a class="code-category" href="${reference.source}" target="_blank" rel="noopener noreferrer">${icon('code')}monishgowda7 / Transformer-fromScratch</a>
-      <p>${local?'The local PyTorch server runs the notebook’s translate_text function. Keep its terminal open while translating.':'The first translation loads the 285 MB checkpoint from GitHub. The model runs in this browser and can reuse the weights when storage is available. Your sentence stays on this device. If the download fails, choose the original .pth file below.'}</p>
-      ${local?'':'<button class="button source" id="select-weights">Choose local .pth file</button>'}
+      <p>${local?'The local PyTorch server runs the notebook’s translate_text function. Keep its terminal open while translating.':'Translations run in this browser. Open Weights to manage updates. If the original 285 MB GitHub model fails to download, choose its file below.'}</p>
+      ${local?'':'<button class="button source" id="select-weights">Choose original .pth file</button>'}
     </div>
     <div class="table-head"><span>Try a French sentence</span></div>
     <div id="example-list"></div>`);
@@ -1549,6 +1799,186 @@ $('#source').onclick=()=>showCode(view==='overview'?'transformer':view);
 setMotion(paused);
 render();
 
+(()=>{
+  const cloud=Weights.online;
+  const button=document.getElementById('weights');
+  const glyph=shape=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+shape+'</svg>';
+  const upload=glyph('<path d="M12 15V3M7.5 7.5 12 3l4.5 4.5M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>');
+  const lock=glyph('<rect x="5" y="10.5" width="14" height="10.5" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2"/>');
+  const download=glyph('<path d="M12 3v12m-4.5-4.5L12 15l4.5-4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>');
+  const disk=glyph('<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/>');
+  button.innerHTML=upload+'<span>Weights</span>';
+  let busy=false;
+  function badge(row){
+    button.classList.toggle('custom-model',!!row);
+    button.title=row?'Active weights · '+row.release.manifest.name:'Manage model weights';
+  }
+  Weights.current().then(badge).catch(()=>{button.title='Check model storage'});
+  panel.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
+  panel.addEventListener('click',e=>{if(busy&&e.target===panel)e.stopImmediatePropagation()},true);
+  const msg=e=>e instanceof SyntaxError?'Invalid file. Choose an exported laptop update.':e.message||'Please try again.';
+  function manage(){
+    if(busy)return;
+    if(english.hasAttribute('aria-busy')){clearPending();textResult('Your translation','wait')}
+    dialog('weights-panel','Model weights',
+      '<section class="wbody"><div class="wactive"><i>'+disk+'</i><div><div class="wkicker">Active · '+(cloud?'Private site':'This laptop')+
+      '</div><strong id="wname">Checking…</strong><small id="wmeta"></small></div></div>'+
+      '<div id="wcontrols"></div><div id="wwork" hidden><div class="wrow"><span id="wstage"></span><span id="wpercent"></span></div><progress max="100"></progress></div>'+
+      '<p class="wmessage" role="status" aria-live="polite" hidden></p></section>');
+    const sheet=panel.querySelector('.wbody');
+    const q=s=>sheet.querySelector(s);
+    const controls=q('#wcontrols'),status=q('.wmessage'),work=q('#wwork'),close=panel.querySelector('.close');
+    let token='',active=null,ready=null,fileHandle=null;
+    const label='<label class="wlabel" for="wpassword">Owner password</label><input type="password" id="wpassword" placeholder="Enter password" autocomplete="off" required maxlength="255">';
+    const password=()=>{const input=q('#wpassword'),pw=input.value;input.value='';return pw};
+    const link='<a class="button source wlink" href="'+Weights.site+'/?weights=1" target="_blank" rel="noopener noreferrer">'+upload+'Open private manager</a>';
+    const openFile=(extension,title)=>'<label class="wpick">'+upload+'<span>'+title+'</span><input id="wfile" type="file" accept="'+extension+'" aria-label="'+title+'"></label>';
+    const submit=(name,ic='')=>'<button type="submit" class="button primary">'+ic+name+'</button>';
+    function note(text,error=false){status.hidden=!text;status.textContent=text;status.classList.toggle('werror',error)}
+    function progress(text,percent){
+      work.hidden=false;q('#wstage').textContent=text;
+      q('#wpercent').textContent=percent==null?'':percent+'%';
+      if(percent==null)q('progress').removeAttribute('value');else q('progress').value=percent;
+    }
+    function setActive(value){
+      active=value;
+      const m=value?.release.manifest;
+      badge(value);
+      q('#wname').textContent=m?m.name:'Best_translation_weights.pth';
+      q('#wmeta').textContent=m?'Updated '+new Date(m.created).toLocaleDateString()+' · '+m.id.slice(0,8):'Original · 285 MB';
+    }
+    function setBusy(v){
+      busy=v;close.disabled=v;controls.inert=v;
+      controls.classList.toggle('working',v);
+      if(!v)work.hidden=true;
+    }
+    async function run(text,fn){
+      if(busy)return;
+      setBusy(true);note('');progress(text);
+      try{await fn()}catch(e){note(msg(e),true)}
+      finally{setBusy(false)}
+    }
+    function form(html,fn){
+      controls.innerHTML='<form class="wform">'+html+'</form>';
+      q('form').onsubmit=e=>{e.preventDefault();fn()};
+      if(q('#wfile')){
+        const picker=q('#wfile');
+        picker.required=true;fileHandle=null;
+        if(!cloud&&typeof window.showOpenFilePicker==='function'){
+          picker.onclick=async event=>{
+            event.preventDefault();
+            try{
+              const [h]=await window.showOpenFilePicker({multiple:false,
+                types:[{description:'Approved Transformer update',accept:{'application/octet-stream':['.tlw']}}]});
+              const dt=new DataTransfer();dt.items.add(await h.getFile());
+              picker.files=dt.files;fileHandle=h;
+              picker.dispatchEvent(new Event('change'));
+            }catch(e){
+              if(e.name!=='AbortError'){
+                picker.onclick=null;fileHandle=null;note('Choose the file again using the regular file picker.');
+              }
+            }
+          };
+        }
+        q('#wfile').onchange=e=>{q('.wpick span').textContent=e.target.files[0]?.name||'Choose file';note('')};
+      }
+    }
+    function unlock(){
+      form('<p>Enter your password to upload a new .pth file and test a translation before switching models.</p>'+label+submit('Unlock weights',lock),()=>run('Verifying password',async()=>{
+        const data=await Weights.api('unlock',{password:password()});
+        token=data.approval;setActive(await Weights.current(true));chooser();
+      }));
+    }
+    function reset(){
+      note('');
+      form('<p>Switch back to the original GitHub checkpoint '+(cloud?'on the private site':'on this laptop')+'?</p>'+
+        (cloud?'':label)+submit('Restore original')+'<button type="button" class="button source" id="wback">Cancel</button>',()=>{
+          run('Restoring original',async()=>{
+            await Weights.reset(cloud?token:password());
+            token='';ready=null;await ModelEngine.forget();setActive(null);textResult('Your translation','wait');idle();start();
+            note('Original weights restored.');
+          });
+        });
+      q('#wback').onclick=start;
+    }
+    function chooser(){
+      form('<p>Use a plain FP32 <code>state_dict</code> from the same architecture and tokenizers. The current model stays active during checks.</p>'+
+        openFile('.pth','Choose new .pth file')+submit('Check weights',upload),()=>run('Checking checkpoint',async()=>{
+          const file=q('#wfile').files[0];
+          const bytes=await Checkpoint.normalize(file,progress);
+          progress('Testing a translation');
+          const sample=await ModelEngine.probe(bytes);
+          const name=file.name.slice(-110);
+          preview(name,sample,async()=>{
+            const release=await Weights.apply(bytes,name,token,progress);
+            token='';ready=bytes;setActive({release});done();
+          });
+        }));
+      if(active){saveButton();restoreButton()}
+    }
+    function restoreButton(){
+      const b=document.createElement('button');b.className='wreset';b.type='button';
+      b.textContent='Restore original weights';b.onclick=reset;controls.appendChild(b);
+    }
+    function preview(name,sample,apply){
+      form('<div class="wsample"><strong>257 tensors checked</strong><p class="wfilename"></p><small>La vie est belle.</small><p class="wtranslation"></p></div>'+
+        submit(cloud?'Activate on private site':'Install on this laptop',upload)+
+        '<button class="button source" id="wback" type="button">Cancel</button>',()=>run(cloud?'Preparing upload':'Saving on this device',async()=>{
+          try{await apply()}catch(e){token='';ready=null;start();throw e}
+        }));
+      q('.wfilename').textContent=name;q('.wtranslation').textContent=sample;
+      q('#wback').onclick=()=>{start();idle()};
+    }
+    function resume(){
+      form('<p>This browser saved your approval. Choose the same signed file to continue using this model.</p>'+
+        openFile('.tlw','Choose saved .tlw file')+submit('Load saved weights',disk)+
+        '<button type="button" class="button source" id="wother">Install another update</button>',()=>run('Checking saved file',async()=>{
+          await Weights.reconnect(active,q('#wfile').files[0],progress);
+          await ModelEngine.forget();done(true);
+        }));
+      q('#wother').onclick=()=>{note('');laptop()};
+      restoreButton();
+    }
+    function laptop(){
+      form('<p>Upload your new <code>.pth</code> on the private site, then choose <b>Save for laptop</b>. Import that signed file here to use it offline.</p>'+
+        link+openFile('.tlw','Choose approved .tlw file')+label+submit('Verify update',lock),()=>run('Checking approval',async()=>{
+          const pack=await Weights.unpack(q('#wfile').files[0],password());
+          const bytes=await Weights.download(pack,progress);
+          progress('Testing a translation');
+          const sample=await ModelEngine.probe(bytes);
+          preview(pack.release.manifest.name,sample,async()=>{const saved={release:pack.release,blob:new Blob([bytes])};setActive(await Weights.install(saved,fileHandle));done()});
+        }));
+      if(active)restoreButton();
+    }
+    function saveButton(){
+      const b=document.createElement('button');b.type='button';b.className='button source wsave';
+      b.innerHTML=download+'Save for laptop';controls.appendChild(b);
+      b.onclick=()=>run('Preparing signed laptop update',async()=>{
+        const bytes=ready||await Weights.download(active,progress);
+        const blob=Weights.pack(active.release,bytes);
+        const a=document.createElement('a');
+        a.href=URL.createObjectURL(blob);a.download='Transformer-'+active.release.manifest.id.slice(0,8)+'.tlw';
+        document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),120000);
+        note('In your laptop HTML, open Weights and choose the downloaded .tlw file. Keep this file private.');
+      });
+    }
+    function done(resumed=false){
+      idle();textResult('Your translation','wait');
+      controls.innerHTML='<p class="wsuccess">'+(cloud?'Your new weights are active on this private site. Save a signed copy to update the laptop app.':resumed?'Your approved weights are ready.':active.linked?'Weights are ready. This browser had room for the approval only. Keep the .tlw file in place and reselect it if prompted when reopening the app.':'Weights installed. This browser will use them for your next translation.')+'</p>';
+      if(cloud)saveButton();
+      const b=document.createElement('button');b.className='button primary wfinish';b.type='button';
+      b.textContent='Done';b.onclick=()=>panel.close();controls.appendChild(b);
+    }
+    function start(){if(cloud){if(token)chooser();else unlock()}else if(Weights.needsFile)resume();else laptop()}
+    panel.addEventListener('close',()=>{
+      token='';ready=null;controls.replaceChildren();idle();
+    },{once:true});
+    run('Checking active model',async()=>{setActive(await Weights.current(true));start()});
+  }
+  button.onclick=manage;
+  document.getElementById('pick').onclick=()=>Weights.needsFile?manage():showExamples();
+  if(cloud&&new URLSearchParams(location.search).get('weights')==='1')manage();
+})();
 </script>
 <template id="notices"><pre>caveat-OFL.txt
 Copyright 2014 The Caveat Project Authors (https://github.com/googlefonts/caveat)
