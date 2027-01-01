@@ -505,12 +505,25 @@ function showExamples(){
   dialog('examples','French to English',`
     <div class="intro">
       <a class="code-category" href="${reference.source}" target="_blank" rel="noopener noreferrer">${icon('code')}monishgowda7 / Transformer-fromScratch</a>
-      <p>${local?'The local PyTorch server runs the notebook’s translate_text function. Keep its terminal open while translating.':'Translation runs on this laptop. Use Weights to replace your model. If the original model download fails, you can select its 285 MB file below.'}</p>
-      ${local?'':'<button class="button source" id="select-weights">Choose original .pth file</button>'}
+      <p id="model-source">${local?'The local PyTorch server runs the notebook’s translate_text function. Keep its terminal open while translating.':'Checking model location…'}</p>
+      <button class="button source" id="select-weights" hidden>Choose original .pth file</button>
     </div>
     <div class="table-head"><span>Try a French sentence</span></div>
     <div id="example-list"></div>`);
-  if(!local)$('#select-weights').onclick=()=>{if(Weights.active())$('#weights').click();else $('#weight-picker').click()};
+  if(!local){
+    const label=$('#model-source'),pick=$('#select-weights');
+    pick.onclick=()=>$('#weight-picker').click();
+    Weights.status().then(info=>{
+      if(info.name)label.textContent='Translation uses your saved weights offline. Open Weights to change them or restore the original.';
+      else if(info.project)label.textContent='Translation uses the original weights in your project folder. You can translate offline. Use Weights to switch models.';
+      else{
+        label.textContent=Weights.disk?
+          'For offline use, place the original 285 MB Best_translation_weights.pth beside Start.bat. Otherwise the app checks its cache, then GitHub.':
+          'Translation runs on this laptop. Use Weights to change the model. If the original download fails, select the 285 MB file below.';
+        pick.hidden=false;
+      }
+    }).catch(e=>{label.textContent=e.message});
+  }
   const results=$('#example-list');
   for(const sentence of prompts){
     const b=document.createElement('button');b.lang='fr';b.textContent=sentence;

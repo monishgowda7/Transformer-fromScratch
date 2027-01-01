@@ -17,12 +17,11 @@ const Weights=(()=>{
     return value;
   }
   const fail=msg=>{throw Error(msg)};
-  let state=null;
   async function request(path,body,extra={}){
     const headers={'X-Lab-Request':'model',...extra};
     const options={method:body===undefined?'GET':'POST',cache:'no-store',redirect:'error',credentials:'omit',headers,body};
     const response=await fetch(diskEndpoint+path,options).catch(()=>fail('Open the project with Start.bat again. The local storage window may have closed.'));
-    if(response.ok&&path.startsWith('data/')){
+    if(response.ok&&(path==='original'||path.startsWith('data/'))){
       const stream=response.body.getReader(),data=new Uint8Array(size);
       let offset=0;
       for(;;){
@@ -63,9 +62,9 @@ const Weights=(()=>{
     });
   }
   async function status(){
-    if(disk)return state=await request('status');
+    if(disk)return request('status');
     const entry=await local('info');
-    return state={id:entry?.id||'',name:entry?.name||'',checksum:entry?.checksum||'',locked:!!(entry?.auth||preset),auth:entry?.auth||preset};
+    return {id:entry?.id||'',name:entry?.name||'',checksum:entry?.checksum||'',locked:!!(entry?.auth||preset),auth:entry?.auth||preset};
   }
   async function authorize(password,confirm){
     if(!password)fail('Enter the owner password.');
@@ -83,35 +82,33 @@ const Weights=(()=>{
     const checksum=bytes?await hash(bytes):'';
     if(disk){
       const headers={'X-Lab-Approval':auth.token};
-      if(!bytes)state=await request('reset',new Uint8Array(),headers);
-      else{
-        let result;
-        for(let i=0;i<bytes.length;i+=step){
-          const part=bytes.subarray(i,i+step);
-          result=await request('install',part,{...headers,'X-Offset':String(i),
-            ...(i===0?{'X-Model-Name':encodeURIComponent(name),'X-Model-Hash':checksum}:{})});
-          progress('Saving your model',Math.round((i+part.length)*100/size));
-        }
-        if(result.checksum!==checksum)fail('Weights could not be verified. Reopen the app.');
-        state=result;
+      if(!bytes)return request('reset',new Uint8Array(),headers);
+      let result;
+      for(let i=0;i<bytes.length;i+=step){
+        const part=bytes.subarray(i,i+step);
+        result=await request('install',part,{...headers,'X-Offset':String(i),
+          ...(i===0?{'X-Model-Name':encodeURIComponent(name),'X-Model-Hash':checksum}:{})});
+        progress('Saving your model',Math.round((i+part.length)*100/size));
       }
-    }else{
-      const info={auth:auth.auth,locked:true,id:encode(crypto.getRandomValues(new Uint8Array(16))),name,checksum};
-      if(navigator.storage?.persist)await navigator.storage.persist().catch(()=>false);
-      await local('save',{info,bytes,parent:auth.parent});state=info;
+      if(result.checksum!==checksum)fail('Weights could not be verified. Reopen the app.');
+      return result;
     }
-    return state;
+    const info={auth:auth.auth,locked:true,id:encode(crypto.getRandomValues(new Uint8Array(16))),name,checksum};
+    if(navigator.storage?.persist)await navigator.storage.persist().catch(()=>false);
+    await local('save',{info,bytes,parent:auth.parent});
+    return info;
   }
   async function getBytes(original,progress,file){
     const info=await status();
-    if(!info.name)return original(file);
+    // An applied model wins. A verified project copy needs no cache or download.
+    if(!info.name&&!info.project)return original(file);
     if(file)fail('Use Weights to change your active checkpoint.');
-    progress('Opening saved weights…');
-    const value=disk?await request('data/'+info.id):await local('payload');
+    progress(info.project?'Opening project weights…':'Opening saved weights…');
+    const value=disk?await request(info.project?'original':'data/'+info.id):await local('payload');
     if(!value)fail('Weights are missing. Reapply your .pth in Weights.');
     const data=disk?value:new Uint8Array(await value.arrayBuffer());
     if(data.length!==size||await hash(data)!==info.checksum)fail('Weights changed or could not be verified. Reopen the app or reapply your .pth.');
     return data;
   }
-  return {status,authorize,save,getBytes,active:()=>!!state?.name,disk};
+  return {status,authorize,save,getBytes,disk};
 })();

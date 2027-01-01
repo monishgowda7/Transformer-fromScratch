@@ -6,6 +6,7 @@ import json
 import os
 import re
 import secrets
+import stat
 import struct
 import tempfile
 import threading
@@ -17,6 +18,8 @@ from urllib.parse import unquote
 
 SIZE = 285268020
 STEP = 8*1024*1024
+ORIGINAL = 'Best_translation_weights.pth'
+ORIGINAL_SHA256 = '961e15adb2c5b39f823fe01949f94a142661bc7a5ff7eb492d01590cca1a5cbb'
 ROOT = Path(__file__).resolve().parent
 HOME = Path(os.environ.get('LOCALAPPDATA') or Path.home() / '.local' / 'share') / 'TransformerLab'
 LOCK = threading.Lock()
@@ -49,9 +52,11 @@ def public(info):
 
 
 class Store:
-    def __init__(self, directory, preset):
+    def __init__(self, directory, preset, root=ROOT):
         directory.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.file = directory / 'active.model'
+        self.original = root / ORIGINAL
+        self._checked = (None, '')
         self.preset = preset
         self.approvals = {}
         self.pending = None
@@ -62,6 +67,36 @@ class Store:
             with self.file.open('rb') as f:
                 return metadata(f)
         return {'auth': self.preset}
+
+    def project_checksum(self):
+        """Only the pinned original may be loaded without an owner-approved update."""
+        try:
+            meta = self.original.lstat()
+            if not stat.S_ISREG(meta.st_mode) or meta.st_size != SIZE:
+                return ''  # Includes Git LFS pointers in GitHub source ZIPs.
+            stamp = (meta.st_ino, meta.st_mtime_ns, meta.st_ctime_ns)
+            checked, checksum = self._checked
+            if checked == stamp:
+                return checksum
+            digest = hashlib.sha256()
+            parts = []
+            with self.original.open('rb') as f:
+                for chunk in iter(lambda: f.read(STEP), b''):
+                    digest.update(chunk)
+                    parts.append(b64(hashlib.sha256(chunk).digest()))
+            # Reuse the browser's existing per-chunk verification after transfer.
+            checksum = ''.join(parts) if digest.hexdigest() == ORIGINAL_SHA256 else ''
+            self._checked = (stamp, checksum)
+            return checksum
+        except OSError:
+            return ''
+
+    def status(self):
+        info = public(self.read())
+        if not info['name']:
+            info['checksum'] = self.project_checksum()
+        info['project'] = not info['name'] and bool(info['checksum'])
+        return info
 
     def unlock(self, request):
         now = time.monotonic()
@@ -134,7 +169,7 @@ class Store:
             os.replace(job['temp'], self.file)
             self.pending = None
             self.approvals.clear()
-            return public(job['info'])
+            return self.status()
         except Exception:
             self.discard()
             self.approvals.clear()
@@ -176,18 +211,24 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply({'error': 'Local requests only.'}, 403)
         store = server.store
         if self.command == 'GET' and action == 'status':
-            return self.reply(public(store.read()))
-        if self.command == 'GET' and action.startswith('data/'):
-            with store.file.open('rb') as f:
-                info = metadata(f)
-                reason(info['name'] and action == 'data/' + info['id'], 'Model changed. Reload the app.')
+            return self.reply(store.status())
+        if self.command == 'GET' and (action == 'original' or action.startswith('data/')):
+            project = action == 'original'
+            if project:
+                reason(store.status()['project'], 'Model changed. Reload the app.')
+            with (store.original if project else store.file).open('rb') as f:
+                if not project:
+                    info = metadata(f)
+                    reason(info['name'] and action == 'data/' + info['id'], 'Model changed. Reload the app.')
                 reason(os.fstat(f.fileno()).st_size == f.tell()+SIZE, 'Weights are incomplete.')
                 self.begin('application/octet-stream', SIZE)
-                while True:
-                    chunk = f.read(1024 * 1024)
+                remaining = SIZE
+                while remaining:
+                    chunk = f.read(min(1024 * 1024, remaining))
                     if not chunk:
                         break
                     self.wfile.write(chunk)
+                    remaining -= len(chunk)
             return
         if self.command == 'POST':
             with LOCK:
@@ -222,7 +263,7 @@ def create(directory=HOME, root=ROOT, port=0, handler=Handler):
     cfg = re.search(r'const preset=(null|\{[^\n]+?\});', page)
     preset = json.loads(cfg.group(1))
     server = ThreadingHTTPServer(('127.0.0.1', port), handler)
-    server.store = Store(directory, preset)
+    server.store = Store(directory, preset, root)
     server.authority = '127.0.0.1:' + str(server.server_port)
     server.prefix = '/' + secrets.token_urlsafe(24) + '/'
     page = page.replace(marker, 'const diskEndpoint='+json.dumps(server.prefix)+';')

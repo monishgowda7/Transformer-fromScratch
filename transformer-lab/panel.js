@@ -27,7 +27,9 @@
     function display(data){
       info=data;badge(info);
       q('#wname').textContent=info.name||'Best_translation_weights.pth';
-      q('#wmeta').textContent=info.name?(Weights.disk?'Saved on this laptop':'Saved in this browser')+' · 285 MB':'Original · 285 MB';
+      const source=info.name?(Weights.disk?'Saved on this laptop':'Saved in this browser'):
+        info.project?'Original in project folder':'Original';
+      q('#wmeta').textContent=source+' · 285 MB';
     }
     function progress(label,n){
       work.hidden=false;
@@ -48,7 +50,7 @@
     function form(reset=false){
       note.hidden=true;
       controls.innerHTML='<form class="wform" autocomplete="off">'+
-        (reset?'<p>Switch back to the original GitHub weights? Your source .pth file stays on your laptop.</p>':
+        (reset?'<p>Switch back to the original weights? Your source .pth file stays on your laptop.</p>':
          '<label class="wpick">'+upload+'<span>Choose .pth file</span><input type="file" id="wfile" aria-label="Choose .pth file" accept=".pth" required></label>')+
         '<label class="wlabel" for="wpassword">'+(info.locked?'Owner password':'Set your owner password')+'</label>'+
         '<input id="wpassword" type="password" required maxlength="255" placeholder="Enter password" autocomplete="off">'+
