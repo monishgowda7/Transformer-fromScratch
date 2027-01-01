@@ -15,7 +15,10 @@
   panel.addEventListener('click',e=>{if(busy&&e.target===panel)e.stopImmediatePropagation()},true);
   button.onclick=async()=>{
     if(busy)return;
-    if(english.hasAttribute('aria-busy')){clearPending();textResult('Your translation','wait')}
+    // Browsing model details must never stop a translation.
+    function beforeChange(){
+      if(english.hasAttribute('aria-busy')){clearPending();textResult('Your translation','wait')}
+    }
     dialog('weights-panel','Model weights',
       '<section class="wbody"><div class="wactive"><i>'+disk+'</i><div><div class="wkicker">Active · '+(Weights.disk?'This laptop':'This browser')+
       '</div><strong id="wname">Checking…</strong><small id="wmeta"></small></div></div>'+
@@ -44,7 +47,7 @@
         note.hidden=false;note.className='wmessage werror';
         note.textContent=e.message||'Update failed. Your current model is unchanged.';
       }finally{
-        busy=false;close.disabled=false;controls.inert=false;controls.classList.remove('working');work.hidden=true;idle();
+        busy=false;close.disabled=false;controls.inert=false;controls.classList.remove('working');work.hidden=true;if(!english.hasAttribute('aria-busy'))idle();
         if(!note.hidden){
           q('#wpassword')?.focus();
           note.scrollIntoView({block:'nearest'});
@@ -87,9 +90,10 @@
           try{
             const bytes=await Checkpoint.normalize(file,progress);
             progress('Testing the new weights');
-            const result=await ModelEngine.replaceModel(bytes,async()=>{
+            beforeChange();
+            const result=await ModelEngine.replaceModel(bytes,async verified=>{
               progress('Saving your model');
-              return Weights.save(file.name,bytes,progress);
+              return Weights.save(file.name,verified,progress);
             });
             display(result.saved);
             finished(false,result.output);
@@ -134,6 +138,7 @@
           }
           if(!panel.open||!controls.isConnected){relock();return}
           if(!reset){chooseFile();return}
+          beforeChange();
           await ModelEngine.forget();
           display(await Weights.save('',null));
           finished(true);

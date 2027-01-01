@@ -21,16 +21,6 @@ const Weights=(()=>{
     const headers={'X-Lab-Request':'model',...extra};
     const options={method:body===undefined?'GET':'POST',cache:'no-store',redirect:'error',credentials:'omit',headers,body};
     const response=await fetch(diskEndpoint+path,options).catch(()=>fail('Open the project with Start.bat again. The local storage window may have closed.'));
-    if(response.ok&&(path==='original'||path.startsWith('data/'))){
-      const stream=response.body.getReader(),data=new Uint8Array(size);
-      let offset=0;
-      for(;;){
-        const r=await stream.read();if(r.done)break;
-        data.set(r.value,offset);offset+=r.value.length;
-      }
-      if(offset!==size)fail('Weights were only partially loaded. Try again.');
-      return data;
-    }
     const data=await response.json();
     if(!response.ok)fail(data.error||'Weights could not be saved on this laptop.');
     return data;
@@ -119,17 +109,20 @@ const Weights=(()=>{
     await local('save',{info,bytes,parent:auth.parent});
     return info;
   }
-  async function getBytes(original,progress,file){
+  // Select the active checkpoint here. The worker reads and verifies it.
+  async function source(progress,file){
     const info=await status();
-    // An applied model wins. A verified project copy needs no cache or download.
-    if(!info.name&&!info.project)return original(file);
+    if(!info.name&&!info.project)return null;
     if(file)fail('Use Weights to change your active checkpoint.');
     progress(info.project?'Opening project weights…':'Opening saved weights…');
-    const value=disk?await request(info.project?'original':'data/'+info.id):await local('payload');
-    if(!value)fail('Weights are missing. Reapply your .pth in Weights.');
-    const data=disk?value:new Uint8Array(await value.arrayBuffer());
-    if(data.length!==size||await hash(data)!==info.checksum)fail('Weights changed or could not be verified. Reopen the app or reapply your .pth.');
-    return data;
+    const {checksum}=info;
+    if(disk){
+      const path=info.project?'original':'data/'+info.id;
+      return {url:new URL(diskEndpoint+path,location.href).href,checksum};
+    }
+    const blob=await local('payload');
+    if(!blob)fail('Weights are missing. Reapply your .pth in Weights.');
+    return {blob,checksum};
   }
-  return {status,authorize,cancel,save,getBytes,disk};
+  return {status,authorize,cancel,save,source,disk};
 })();

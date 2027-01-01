@@ -183,6 +183,7 @@ function frenchInput(input,encoder){
   const path=route([input.x,input.b],[encoder.x,encoder.t-3],y);
   return `<g data-destination="encoder">${line(path,cyan,'first',true)}</g>`;
 }
+let lastFlow='';
 function drawLines(){
   if(!view)return;
   const markers=[cyan,violet,neutral,green].map(c=>`<marker id="arrow${c.slice(1)}" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="9" refX="6" refY="4" orient="auto"><path d="M0 0 7 4 0 8 1.7 4Z" fill="${c}"/></marker>`).join('');
@@ -204,7 +205,9 @@ function drawLines(){
       label.style.left=right+'px';label.style.top=b.y+'px';label.hidden=room<130;
     }
   } else paths=diagramLines();
-  svg.innerHTML='<defs>'+markers+'</defs>'+paths;
+  const markup='<defs>'+markers+'</defs>'+paths;
+  if(markup!==lastFlow){svg.innerHTML=markup;lastFlow=markup}
+
 }
 function setZoom(to){
   scale=Math.min(2,Math.max(.6,Math.round(to*10)/10));
@@ -303,6 +306,7 @@ async function translate(word,file){
   english.setAttribute('aria-busy','true');
   world.classList.add('busy');$('#translate').disabled=true;
   drawLines();if(!paused)Cylinder.activate();
+  let partial='',paint=0;
   function update(m){
     if(request!==generation)return;
     meter.hidden=m.percent==null;
@@ -312,7 +316,13 @@ async function translate(word,file){
       setStatus(m.percent!=null?'Loading '+m.percent+'%':'Working…');
     }
     if(m.type==='ready'){idle();if(!paused)Cylinder.activate()}
-    if(m.type==='partial'&&m.text)textResult(m.text,'stream');
+    if(m.type==='partial'&&m.text){
+      partial=m.text;
+      if(!paint)paint=requestAnimationFrame(()=>{
+        paint=0;
+        if(request===generation&&english.hasAttribute('aria-busy'))textResult(partial,'stream');
+      });
+    }
   }
   try{
     const output=await ModelEngine.run(input,update,file);
@@ -325,6 +335,7 @@ async function translate(word,file){
     textResult(e.message||'Could not translate. Please retry.','missing');
     setStatus('Model help');
   }finally{
+    if(paint)cancelAnimationFrame(paint);
     if(request===generation){
       world.classList.remove('busy');meter.hidden=true;$('#translate').disabled=false;
       english.removeAttribute('aria-busy');drawLines();
@@ -473,12 +484,21 @@ function showCode(key){
       </section>
     </div>`);
   const chooser=$('#cell-source');
+  // Keep previously visited cells, including the full notebook, while this panel is open.
+  const rendered=new Map();
+  const codePane=$('.code-main',panel);
   function display(full){
     const current=sections[Number(chooser.value)];
     const code=full?reference.complete:current.text;
     chooser.hidden=full;
     $('#full-source').hidden=!full;
-    $('.code-main code',panel).innerHTML=highlight(code);
+    if(!rendered.has(code)){
+      const element=document.createElement('code');
+      element.innerHTML=highlight(code);
+      rendered.set(code,element);
+    }
+    const element=rendered.get(code);
+    if(codePane.firstElementChild!==element)codePane.replaceChildren(element);
     $('#local-code').setAttribute('aria-pressed',!full);
     $('#full-code').setAttribute('aria-pressed',full);
     if($('.usage',panel))$('.usage',panel).hidden=full||chooser.value!=='0';

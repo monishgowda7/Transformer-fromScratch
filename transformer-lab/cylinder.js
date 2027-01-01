@@ -18,7 +18,10 @@
   }
   function plane(parent) {
     const el=document.createElement('canvas');
-    const scale=parent.parentNode.dataset.unit==='transformer'?2:1.5;
+    // Match canvas resolution to the displayed cylinder and screen density.
+    const button=parent.parentNode;
+    const limit=button.dataset.unit==='transformer'?2:1.5;
+    const scale=Math.min(limit,Math.max(1,Math.ceil(button.offsetWidth*(devicePixelRatio||1)/400*4)/4));
     el.width=660*scale;el.height=460*scale;
     const g=el.getContext('2d');
     g.setTransform(scale,0,0,scale,330*scale,65*scale);
@@ -246,8 +249,10 @@
     halo(fg,0,outlet,40,8,'#874fff8a');
     if(main||u.delay)flare(fg,0,outlet-1,'#a271ff9f',.84+.14*Math.sin(t*.004)+pulse);
   }
+  const modal=document.getElementById('panel');
+  modal.addEventListener('close',start);
   function tick(now) {
-    if(!units.size||stopped||document.hidden){frame=0;return}
+    if(!units.size||stopped||document.hidden||modal.open){frame=0;return}
     if(now-last>=32) {
       clock+=Math.min(now-last,50);last=now;
       for(const u of units)draw(u,clock+u.delay*7,now);
@@ -255,7 +260,7 @@
     frame=requestAnimationFrame(tick);
   }
   function start(){
-    if(!frame&&units.size&&!stopped&&!document.hidden)frame=requestAnimationFrame(tick);
+    if(!frame&&units.size&&!stopped&&!document.hidden&&!modal.open)frame=requestAnimationFrame(tick);
   }
   document.addEventListener('visibilitychange',start);
   window.Cylinder={

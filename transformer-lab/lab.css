@@ -148,12 +148,13 @@ label[for=french]{cursor:text}
 #scene>.arrive{animation:open .45s cubic-bezier(.15,.85,.22,1) both}
 #scene .pulse{animation:hint .54s ease}
 @keyframes hint{45%{color:#0739af;filter:saturate(1.8)}}
-@keyframes open{from{opacity:0;filter:blur(4px)}to{opacity:1;filter:blur(0)}}
+@keyframes open{from{opacity:0}to{opacity:1}}
 @keyframes travel{to{stroke-dashoffset:-108}}
 @keyframes send{from{stroke-dashoffset:13;opacity:0}15%,90%{opacity:1}to{stroke-dashoffset:-110;opacity:0}}
 @keyframes appear{from{opacity:.2;transform:translateY(-4px)}}
 @keyframes blink{to{opacity:.37}}
-.paused #flow .run{animation-play-state:paused}
+.paused #flow .run,body:has(#panel[open]) #flow .run{animation-play-state:paused}
+body:has(#panel[open]) .busy #translate svg{animation-play-state:paused}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition-duration:0s!important}#scene>.arrive,.delivered,.busy #translate svg,#scene .pulse{animation:none!important}}
 
 /* Responsive overview and the two sub-cylinders */

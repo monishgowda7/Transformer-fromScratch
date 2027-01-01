@@ -18,6 +18,6 @@ Open [Transformer Lab](http://127.0.0.1:8000/) in a desktop browser. Enter Frenc
 
 Double-click the cylinder to open it. Double-click **Encoder** or **Decoder** to trace its connections, then click a block to inspect the original Python code. Tap on touchscreens. Select **Guide** for controls.
 
-The browser runs an ONNX export of the model with its original tokenizers. Its default float32 weights come from [revision 587d5d5](https://github.com/monishgowda7/Transformer-fromScratch/tree/587d5d5bc7ef4adb8b6dde7ab2921d8b56df037a). Predictions may include errors. The animation illustrates the data flow.
+The browser runs an ONNX export of the model with its original tokenizers. Its default float32 weights come from [revision 587d5d5](https://github.com/monishgowda7/Transformer-fromScratch/tree/587d5d5bc7ef4adb8b6dde7ab2921d8b56df037a). A Web Worker checks weights and runs translation in the background. You can explore the model, open Weights or switch code tabs while translation continues. Predictions may include errors. The animation illustrates the data flow.
 
 **Ai used only for frontend**
