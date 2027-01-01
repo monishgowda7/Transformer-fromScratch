@@ -12,7 +12,7 @@ To run the browser-only version, start a local server from the repository root w
 python -m http.server 8000 --bind 127.0.0.1 --directory transformer-lab
 ```
 
-Open [Transformer Lab](http://127.0.0.1:8000/) in a desktop browser. Enter French text and click **Translate**. Use **Weights** to select a compatible .pth file, enter your local password and choose **Apply weights**. The browser-only version saves the selected model in this browser profile. Enter translates. Shift+Enter adds a line break.
+Open [Transformer Lab](http://127.0.0.1:8000/) in a desktop browser. Enter French text and click **Translate**. To update a configured copy, open **Weights**, enter your owner password and select **Unlock upload**. Choose a compatible .pth file and click **Apply weights**. Fresh public browser copies keep changes locked. For first-time setup on Windows, see [Changing weights](../WEIGHTS.md). The browser-only version saves the selected model in this browser profile. Enter translates. Shift+Enter adds a line break.
 
 ## Explore
 

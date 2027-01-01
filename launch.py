@@ -1,5 +1,6 @@
 """Use the browser UI with a durable, local-only weights store. Python 3.8+, no packages."""
 import base64
+import getpass
 import hashlib
 import hmac
 import json
@@ -8,6 +9,7 @@ import re
 import secrets
 import stat
 import struct
+import sys
 import tempfile
 import threading
 import time
@@ -38,6 +40,15 @@ def derive(password, salt):
     return b64(hashlib.pbkdf2_hmac('sha256', password.encode(), base64.b64decode(salt), 600000))
 
 
+def valid_owner(owner):
+    reason(isinstance(owner, dict), 'Owner settings are missing or damaged. Updates are locked.')
+    for field, size in (('salt', 16), ('proof', 32)):
+        value = owner.get(field)
+        reason(isinstance(value, str) and len(base64.b64decode(value, validate=True)) == size,
+               'Owner settings are damaged. Updates are locked.')
+    return owner
+
+
 def metadata(reader):
     header = reader.read(4)
     reason(len(header) == 4, 'Saved model metadata is incomplete.')
@@ -55,18 +66,51 @@ class Store:
     def __init__(self, directory, preset, root=ROOT):
         directory.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.file = directory / 'active.model'
+        self.owner_file = directory / 'owner.json'
         self.original = root / ORIGINAL
         self._checked = (None, '')
-        self.preset = preset
+        self.preset = valid_owner(preset) if preset is not None else None
+        # A private distribution provisions the owner's existing verifier once.
+        # The public build contains no preset. Neither path rewrites model data.
+        if self.preset and not self.owner_file.exists():
+            self.create_owner(self.preset)
         self.approvals = {}
         self.pending = None
         self.failures = []
 
+    def create_owner(self, owner):
+        valid_owner(owner)
+        fd = os.open(self.owner_file, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+            json.dump(owner, f)
+            f.flush()
+            os.fsync(f.fileno())
+
     def read(self):
+        info = {}
         if self.file.exists():
             with self.file.open('rb') as f:
-                return metadata(f)
-        return {'auth': self.preset}
+                info = metadata(f)
+        # A legacy checkpoint may carry a password picked during its upload.
+        # Never let it override the private preset or the local owner record.
+        if self.preset:
+            info['auth'] = self.preset
+        elif self.owner_file.exists():
+            with self.owner_file.open(encoding='utf-8') as f:
+                info['auth'] = valid_owner(json.load(f))
+        elif self.file.exists():
+            valid_owner(info.get('auth'))
+        return info
+
+    def setup(self):
+        # Only available from the local terminal, never as a web request.
+        reason(not self.read().get('auth'), 'An owner password is already set. Nothing changed.')
+        password = getpass.getpass('Choose an owner password: ')
+        reason(password.strip() and len(password) <= 255, 'Enter a non-empty password of up to 255 characters.')
+        reason(password == getpass.getpass('Confirm owner password: '), 'Passwords do not match.')
+        salt = b64(secrets.token_bytes(16))
+        self.create_owner(dict(salt=salt, proof=derive(password, salt)))
+        print('Owner password saved for this account. Open Weights to continue.')
 
     def project_checksum(self):
         """Only the pinned original may be loaded without an owner-approved update."""
@@ -99,23 +143,27 @@ class Store:
         return info
 
     def unlock(self, request):
+        self.approvals.clear()
+        self.discard()
         now = time.monotonic()
         self.failures = [t for t in self.failures if t > now - 60]
         reason(len(self.failures) < 5, 'Too many attempts. Wait one minute.')
         old = self.read()
+        current = old.get('auth')
+        reason(current, 'Owner password is not configured. Weight changes are locked.')
+        action = request.get('action')
+        reason(action in ('install', 'reset'), 'Choose a weight action.')
+        reason(action != 'reset' or old.get('name'), 'Original weights are already active.')
         reason(old.get('id', '') == request.get('expected'), 'Model changed. Reopen Weights.')
         password = request.get('password')
         reason(isinstance(password, str) and 0 < len(password) <= 255, 'Enter the owner password.')
-        current = old.get('auth')
-        salt = current['salt'] if current else b64(secrets.token_bytes(16))
-        proof = derive(password, salt)
-        if current and not hmac.compare_digest(proof, current['proof']):
+        proof = derive(password, current['salt'])
+        if not hmac.compare_digest(proof, current['proof']):
             self.failures.append(now)
             raise ValueError('Incorrect password. No weights were changed.')
         self.failures.clear()
-        self.discard()
         token = secrets.token_urlsafe(32)
-        self.approvals = {token: (now + 900, old.get('id'), {'salt': salt, 'proof': proof})}
+        self.approvals[token] = (now + 900, old.get('id'), current, action)
         return {'token': token}
 
     def discard(self):
@@ -128,7 +176,8 @@ class Store:
     def replace(self, action, headers, stream):
         token = headers.get('X-Lab-Approval', '')
         grant = self.approvals.get(token)
-        reason(grant and grant[0] > time.monotonic(), 'Enter your password again.')
+        reason(grant and grant[0] > time.monotonic() and grant[3] == action,
+               'Enter your password again.')
         reset = action == 'reset'
         try:
             offset = int(headers.get('X-Offset', '0'))
@@ -165,7 +214,9 @@ class Store:
                         return {'saved': job['offset']}
                 output.flush()
                 os.fsync(output.fileno())
-            reason(self.read().get('id') == grant[1], 'Model changed. Reopen Weights.')
+            current = self.read()
+            reason(current.get('id') == grant[1] and current.get('auth') == grant[2],
+                   'Owner or model changed. Reopen Weights.')
             os.replace(job['temp'], self.file)
             self.pending = None
             self.approvals.clear()
@@ -238,6 +289,11 @@ class Handler(BaseHTTPRequestHandler):
                     payload = json.loads(self.rfile.read(n))
                     reason(isinstance(payload, dict), 'Invalid password request.')
                     return self.reply(store.unlock(payload))
+                if action == 'cancel':
+                    token = self.headers.get('X-Lab-Approval', '')
+                    if store.approvals.pop(token, None):
+                        store.discard()
+                    return self.reply({})
                 if action in ('install', 'reset'):
                     return self.reply(store.replace(action, self.headers, self.rfile))
         return self.reply({'error': 'Unknown operation.'}, 404)
@@ -255,23 +311,36 @@ class Handler(BaseHTTPRequestHandler):
     do_POST = do_GET
 
 
-def create(directory=HOME, root=ROOT, port=0, handler=Handler):
+def read_page(root):
     page = (root/'Open-Transformer.html').read_text(encoding='utf-8')
     marker = 'const diskEndpoint=null;'
-    if page.count(marker) != 1:
+    if page.count(marker) != 1 or page.count('const preset=') != 1:
         raise RuntimeError('This launcher needs its matching Open-Transformer.html.')
     cfg = re.search(r'const preset=(null|\{[^\n]+?\});', page)
+    reason(cfg is not None, 'Owner settings are missing or damaged.')
     preset = json.loads(cfg.group(1))
+    return page.replace(cfg.group(0), 'const preset=null;'), preset
+
+
+def create(directory=HOME, root=ROOT, port=0, handler=Handler):
+    page, preset = read_page(root)
+    store = Store(directory, preset, root)
     server = ThreadingHTTPServer(('127.0.0.1', port), handler)
-    server.store = Store(directory, preset, root)
+    server.store = store
     server.authority = '127.0.0.1:' + str(server.server_port)
     server.prefix = '/' + secrets.token_urlsafe(24) + '/'
-    page = page.replace(marker, 'const diskEndpoint='+json.dumps(server.prefix)+';')
-    server.page = page.replace(cfg.group(0), 'const preset=null;').encode()
+    server.page = page.replace('const diskEndpoint=null;', 'const diskEndpoint='+json.dumps(server.prefix)+';').encode()
     return server
 
 
-if __name__ == '__main__':
+if __name__ == '__main__' and sys.argv[1:] == ['--setup-owner']:
+    try:
+        _, preset = read_page(ROOT)
+        Store(HOME, preset).setup()
+    except (OSError, ValueError, EOFError, KeyboardInterrupt) as exc:
+        print(str(exc) or 'Password setup cancelled.')
+        sys.exit(1)
+elif __name__ == '__main__':
     with create() as app:
         url = 'http://' + app.authority + app.prefix
         print('Transformer Lab is running on this computer. Keep this window open.')

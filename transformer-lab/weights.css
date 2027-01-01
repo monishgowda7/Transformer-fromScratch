@@ -19,8 +19,9 @@ dialog.weights-panel{width:min(458px,calc(100vw - 24px))}
 #wcontrols.working{opacity:.54}
 .wbody .button{height:43px;width:100%}
 .wlabel{margin-bottom:-6px;color:#25395d;font-size:.9rem;font-weight:700}
-#wpassword,#wconfirm{background:white;border:1px solid #cdd9eb;padding:11px 13px;color:var(--ink);border-radius:10px;min-height:44px;font-size:1rem}
+#wpassword{background:white;border:1px solid #cdd9eb;padding:11px 13px;color:var(--ink);border-radius:10px;min-height:44px;font-size:1rem}
 #wconfirm:focus,#wpassword:focus,.wpick:focus-within{border-color:#4586ee;box-shadow:0 0 0 3px #1c6ee314}
+#wpassword[aria-invalid=true]{border-color:#cf344d}
 .wpick{display:flex;gap:9px;justify-content:center;align-items:center;position:relative;overflow:hidden;background:#f6faff;color:#2054ad;border:1.5px dashed #a1bfe8;border-radius:12px;cursor:pointer;padding:16px 12px;font-weight:700;font-size:.88rem}
 .wpick:hover{background:#eff5ff}
 .wpick svg{width:20px;height:20px}

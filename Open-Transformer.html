@@ -513,8 +513,9 @@ dialog.weights-panel{width:min(458px,calc(100vw - 24px))}
 #wcontrols.working{opacity:.54}
 .wbody .button{height:43px;width:100%}
 .wlabel{margin-bottom:-6px;color:#25395d;font-size:.9rem;font-weight:700}
-#wpassword,#wconfirm{background:white;border:1px solid #cdd9eb;padding:11px 13px;color:var(--ink);border-radius:10px;min-height:44px;font-size:1rem}
+#wpassword{background:white;border:1px solid #cdd9eb;padding:11px 13px;color:var(--ink);border-radius:10px;min-height:44px;font-size:1rem}
 #wconfirm:focus,#wpassword:focus,.wpick:focus-within{border-color:#4586ee;box-shadow:0 0 0 3px #1c6ee314}
+#wpassword[aria-invalid=true]{border-color:#cf344d}
 .wpick{display:flex;gap:9px;justify-content:center;align-items:center;position:relative;overflow:hidden;background:#f6faff;color:#2054ad;border:1.5px dashed #a1bfe8;border-radius:12px;cursor:pointer;padding:16px 12px;font-weight:700;font-size:.88rem}
 .wpick:hover{background:#eff5ff}
 .wpick svg{width:20px;height:20px}
@@ -869,23 +870,44 @@ const Weights=(()=>{
       };
     });
   }
+  // The private owner's verifier takes priority over pre-update browser metadata.
+  const owner=entry=>preset??entry?.auth;
+  let approval=null;
   async function status(){
     if(disk)return request('status');
     const entry=await local('info');
-    return {id:entry?.id||'',name:entry?.name||'',checksum:entry?.checksum||'',locked:!!(entry?.auth||preset),auth:entry?.auth||preset};
+    return {id:entry?.id||'',name:entry?.name||'',checksum:entry?.checksum||'',locked:!!owner(entry)};
   }
-  async function authorize(password,confirm){
+  function cancel(){
+    const old=approval;
+    approval=null;
+    if(disk&&old?.token)request('cancel',new Uint8Array(),{'X-Lab-Approval':old.token}).catch(()=>{});
+  }
+  async function authorize(password,action,expected){
+    cancel();
     if(!password)fail('Enter the owner password.');
+    if(!['install','reset'].includes(action))fail('Choose a weight action.');
     const info=await status();
-    if(!info.locked&&password!==confirm)fail('Passwords do not match.');
-    if(disk)return request('unlock',JSON.stringify({password,expected:info.id}));
-    const salt=info.auth?.salt||encode(crypto.getRandomValues(new Uint8Array(16)));
-    const key=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveBits']);
-    const proof=encode(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',iterations:600000,salt:decode(salt)},key,256));
-    if(info.auth&&proof!==info.auth.proof)fail('Incorrect password. No weights were changed.');
-    return {parent:info.id,auth:{salt,proof}};
+    if(!info.locked)fail('Owner password is not configured. Weight changes are locked.');
+    if(info.id!==expected)fail('Model changed. Reopen Weights.');
+    if(disk){
+      const result=await request('unlock',JSON.stringify({password,expected,action}));
+      if(!result?.token)fail('Could not verify the owner. Reopen Weights.');
+      approval={token:result.token,action};
+    }else{
+      const entry=await local('info'),auth=owner(entry);
+      if(!auth||expected!==(entry?.id||''))fail('Owner or model changed. Reopen Weights.');
+      const key=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveBits']);
+      const proof=encode(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',iterations:600000,salt:decode(auth.salt)},key,256));
+      if(proof!==auth.proof)fail('Incorrect password. No weights were changed.');
+      approval={parent:expected,auth,action};
+    }
+    approval.until=Date.now()+900000;
   }
-  async function save(auth,name,bytes,progress=()=>{}){
+  async function save(name,bytes,progress=()=>{}){
+    const auth=approval;
+    approval=null;
+    if(!auth||auth.until<=Date.now()||auth.action!==(bytes?'install':'reset'))fail('Enter your password again.');
     if(bytes&&bytes.length!==size)fail('Invalid model size.');
     const checksum=bytes?await hash(bytes):'';
     if(disk){
@@ -918,7 +940,7 @@ const Weights=(()=>{
     if(data.length!==size||await hash(data)!==info.checksum)fail('Weights changed or could not be verified. Reopen the app or reapply your .pth.');
     return data;
   }
-  return {status,authorize,save,getBytes,disk};
+  return {status,authorize,cancel,save,getBytes,disk};
 })();
 
 </script>
@@ -2014,55 +2036,102 @@ render();
         note.textContent=e.message||'Update failed. Your current model is unchanged.';
       }finally{
         busy=false;close.disabled=false;controls.inert=false;controls.classList.remove('working');work.hidden=true;idle();
+        if(!note.hidden){
+          q('#wpassword')?.focus();
+          note.scrollIntoView({block:'nearest'});
+        }
       }
     }
-    function form(reset=false){
-      note.hidden=true;
-      controls.innerHTML='<form class="wform" autocomplete="off">'+
-        (reset?'<p>Switch back to the original weights? Your source .pth file stays on your laptop.</p>':
-         '<label class="wpick">'+upload+'<span>Choose .pth file</span><input type="file" id="wfile" aria-label="Choose .pth file" accept=".pth" required></label>')+
-        '<label class="wlabel" for="wpassword">'+(info.locked?'Owner password':'Set your owner password')+'</label>'+
-        '<input id="wpassword" type="password" required maxlength="255" placeholder="Enter password" autocomplete="off">'+
-        (info.locked?'':'<label class="wlabel" for="wconfirm">Confirm password</label><input id="wconfirm" type="password" required maxlength="255" placeholder="Repeat password" autocomplete="off">')+
-        '<button type="submit" class="button primary">'+lock+(reset?'Restore original':'Apply weights')+'</button></form>'+
-        (reset?'<button class="button source" id="wback" type="button">Cancel</button>':
-        '<p class="whint">'+(Weights.disk?'Your selection stays active after restarting the project.':'Saved in this browser. Use Start.bat for a separate copy on disk.')+'</p>'+
-        (info.name?'<button type="button" class="wreset">Restore original weights</button>':''));
+    let lockTimer;
+    function relock(){
+      clearTimeout(lockTimer);
+      Weights.cancel();
+    }
+    function finished(reset,output){
+      relock();
+      textResult('Your translation','wait');
+      controls.innerHTML='<p class="wsuccess">'+(reset?'Original weights restored.':'New weights saved and active.')+'</p>'+
+        (reset?'':'<div class="wsample"><small>La vie est belle.</small><p class="wtranslation"></p></div>')+
+        '<button type="button" class="button primary wfinish">Done</button>';
+      if(output)q('.wtranslation').textContent=output;
+      q('.wfinish').onclick=()=>panel.close();
+    }
+    function chooseFile(){
+      controls.innerHTML='<p class="wsuccess">Owner verified for one upload.</p>'+
+        '<form class="wform"><label class="wpick">'+upload+'<span>Choose .pth file</span>'+
+        '<input type="file" id="wfile" aria-label="Choose .pth file" accept=".pth" required></label>'+
+        '<button type="submit" class="button primary" disabled>Apply weights</button></form>'+
+        '<button class="button source" id="wback" type="button">Cancel</button>';
       const picker=q('#wfile');
-      if(picker)picker.onchange=()=>{q('.wpick span').textContent=picker.files[0]?.name||'Choose .pth file';note.hidden=true};
-      if(q('.wreset'))q('.wreset').onclick=()=>form(true);
-      if(q('#wback'))q('#wback').onclick=()=>form();
+      picker.onchange=()=>{
+        q('.wpick span').textContent=picker.files[0]?.name||'Choose .pth file';
+        q('.wform button').disabled=!picker.files.length;
+      };
+      q('#wback').onclick=()=>form();
+      lockTimer=setTimeout(()=>{if(panel.open&&!busy)form()},120000);
       q('form').onsubmit=e=>{
         e.preventDefault();
-        run('Checking password',async()=>{
-          const pass=q('#wpassword'),other=q('#wconfirm');
-          const authorize=Weights.authorize(pass.value,other?.value);
-          pass.value='';if(other)other.value='';
-          const auth=await authorize;
-          let output='';
-          if(reset){
-            await ModelEngine.forget();
-            display(await Weights.save(auth,'',null));
-          }else{
-            const file=picker.files[0];
+        const file=picker.files[0];
+        if(!file||busy)return;
+        clearTimeout(lockTimer);
+        run('Checking the checkpoint',async()=>{
+          try{
             const bytes=await Checkpoint.normalize(file,progress);
             progress('Testing the new weights');
             const result=await ModelEngine.replaceModel(bytes,async()=>{
               progress('Saving your model');
-              return Weights.save(auth,file.name,bytes,progress);
+              return Weights.save(file.name,bytes,progress);
             });
-            output=result.output;display(result.saved);
+            display(result.saved);
+            finished(false,result.output);
+          }catch(error){
+            form();
+            throw error;
           }
-          textResult('Your translation','wait');
-          controls.innerHTML='<p class="wsuccess">'+(reset?'Original weights restored.':'New weights saved and active.')+'</p>'+
-            (reset?'':'<div class="wsample"><small>La vie est belle.</small><p class="wtranslation"></p></div>')+
-            '<button type="button" class="button primary wfinish">Done</button>';
-          if(output)q('.wtranslation').textContent=output;
-          q('.wfinish').onclick=()=>panel.close();
         });
       };
     }
-    panel.addEventListener('close',()=>controls.replaceChildren(),{once:true});
+    function form(reset=false){
+      relock();
+      note.hidden=true;
+      if(!info.locked){
+        controls.innerHTML='<p>Weight changes are locked.</p><p class="whint">'+
+          (Weights.disk?'Run <b>Set-Owner-Password.bat</b> once in your project folder, then reopen Weights.':
+            'Use your private copy or open the project with <b>Start.bat</b> to set up an owner password.')+'</p>';
+        return;
+      }
+      controls.innerHTML='<form class="wform" autocomplete="off">'+
+        (reset?'<p>Restore the original weights? This replaces your saved selection.</p>':'')+
+        '<label class="wlabel" for="wpassword">Owner password</label>'+
+        '<input id="wpassword" type="password" required maxlength="255" placeholder="Enter password" autocomplete="off">'+
+        '<button type="submit" class="button primary">'+lock+(reset?'Restore original':'Unlock upload')+'</button></form>'+
+        (reset?'<button class="button source" id="wback" type="button">Cancel</button>':
+          '<p class="whint">Verify your password to choose a .pth file.</p>'+
+          (info.name?'<button type="button" class="wreset">Restore original weights</button>':''));
+      if(q('.wreset'))q('.wreset').onclick=()=>form(true);
+      if(q('#wback'))q('#wback').onclick=()=>form();
+      const pass=q('#wpassword');
+      pass.oninput=()=>{note.hidden=true;pass.removeAttribute('aria-invalid')};
+      q('form').onsubmit=e=>{
+        e.preventDefault();
+        run('Checking password',async()=>{
+          const check=Weights.authorize(pass.value,reset?'reset':'install',info.id);
+          pass.value='';
+          try{
+            await check;
+          }catch(error){
+            pass.setAttribute('aria-invalid','true');
+            throw error;
+          }
+          if(!panel.open||!controls.isConnected){relock();return}
+          if(!reset){chooseFile();return}
+          await ModelEngine.forget();
+          display(await Weights.save('',null));
+          finished(true);
+        });
+      };
+    }
+    panel.addEventListener('close',()=>{relock();controls.replaceChildren()},{once:true});
     await run('Reading model details',async()=>{display(await Weights.status());form()});
   };
 })();

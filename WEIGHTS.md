@@ -14,10 +14,13 @@ The first translation in a new tab loads the model into memory. Further translat
 
 ## Changing weights
 
-1. Click **Weights** at the top.
-2. Select the new **.pth** file from your computer. Use an FP32 state dictionary from the same Transformer and tokenizers, saved with `torch.save(model.state_dict(), "better.pth")`.
-3. Enter the owner password and select **Apply weights**. On a fresh copy from public GitHub, set and confirm your own local password with your first successful update.
-4. Once you see **New weights saved and active**, click **Done**. Translate as usual. Launch the same way next time to reuse the saved model.
+On a fresh GitHub copy, double-click **Set-Owner-Password.bat** once on your Windows account. Choose and confirm a private password in the terminal. The setup tool cannot replace an existing password. The GitHub repository contains no preset password.
+
+1. Open **Weights**, enter your owner password and click **Unlock upload**.
+2. Choose your **.pth** file and select **Apply weights**. Use an FP32 state dictionary from the same Transformer and tokenizers, saved with `torch.save(model.state_dict(), "better.pth")`.
+3. After **New weights saved and active**, select **Done**. Closing or cancelling the dialog locks the controls again. An unused file picker locks after two minutes.
+
+The launcher keeps the owner settings in `%LOCALAPPDATA%\TransformerLab\owner.json`. A private build uses its own preset and provisions this local setting when missing. Older saved weights still work. Their embedded password is only used when no private preset or separate owner record exists.
 
 The app checks all 257 tensors and tests a translation before saving. A wrong password, invalid checkpoint or failed write leaves the previous saved model in place. It switches to the selected file without scoring training quality. Keep your source .pth as a backup. To switch back manually, select **Restore original weights** and enter your password.
 
@@ -25,6 +28,6 @@ The Windows launcher keeps the saved model when you close the browser, restart t
 
 ## Opening the HTML directly
 
-Double-clicking Open-Transformer.html also works, including on systems without Python. This mode cannot open the project folder automatically and keeps its own copy in browser storage. Use the same browser profile and file location. Clearing site data, using a private window or running out of browser storage can remove or prevent a browser-only save. Use Start.bat with Python for automatic loading from disk.
+Double-clicking Open-Transformer.html also works, including on systems without Python. This mode cannot open the project folder automatically and keeps its own copy in browser storage. Use the same browser profile and file location. Clearing site data, using a private window or running out of browser storage can remove or prevent a browser-only save. Use Start.bat with Python for automatic loading from disk. Browser-only uploads require a private copy or an existing local owner password in that browser profile. Fresh public HTML copies allow translation but keep weight changes locked.
 
 The password protects changes through the app. Keep your Windows account and files private. Anyone who controls the files can modify or remove them. Keep personal checkpoints and password settings out of public commits.

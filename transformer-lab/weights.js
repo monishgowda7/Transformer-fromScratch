@@ -61,23 +61,44 @@ const Weights=(()=>{
       };
     });
   }
+  // The private owner's verifier takes priority over pre-update browser metadata.
+  const owner=entry=>preset??entry?.auth;
+  let approval=null;
   async function status(){
     if(disk)return request('status');
     const entry=await local('info');
-    return {id:entry?.id||'',name:entry?.name||'',checksum:entry?.checksum||'',locked:!!(entry?.auth||preset),auth:entry?.auth||preset};
+    return {id:entry?.id||'',name:entry?.name||'',checksum:entry?.checksum||'',locked:!!owner(entry)};
   }
-  async function authorize(password,confirm){
+  function cancel(){
+    const old=approval;
+    approval=null;
+    if(disk&&old?.token)request('cancel',new Uint8Array(),{'X-Lab-Approval':old.token}).catch(()=>{});
+  }
+  async function authorize(password,action,expected){
+    cancel();
     if(!password)fail('Enter the owner password.');
+    if(!['install','reset'].includes(action))fail('Choose a weight action.');
     const info=await status();
-    if(!info.locked&&password!==confirm)fail('Passwords do not match.');
-    if(disk)return request('unlock',JSON.stringify({password,expected:info.id}));
-    const salt=info.auth?.salt||encode(crypto.getRandomValues(new Uint8Array(16)));
-    const key=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveBits']);
-    const proof=encode(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',iterations:600000,salt:decode(salt)},key,256));
-    if(info.auth&&proof!==info.auth.proof)fail('Incorrect password. No weights were changed.');
-    return {parent:info.id,auth:{salt,proof}};
+    if(!info.locked)fail('Owner password is not configured. Weight changes are locked.');
+    if(info.id!==expected)fail('Model changed. Reopen Weights.');
+    if(disk){
+      const result=await request('unlock',JSON.stringify({password,expected,action}));
+      if(!result?.token)fail('Could not verify the owner. Reopen Weights.');
+      approval={token:result.token,action};
+    }else{
+      const entry=await local('info'),auth=owner(entry);
+      if(!auth||expected!==(entry?.id||''))fail('Owner or model changed. Reopen Weights.');
+      const key=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveBits']);
+      const proof=encode(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',iterations:600000,salt:decode(auth.salt)},key,256));
+      if(proof!==auth.proof)fail('Incorrect password. No weights were changed.');
+      approval={parent:expected,auth,action};
+    }
+    approval.until=Date.now()+900000;
   }
-  async function save(auth,name,bytes,progress=()=>{}){
+  async function save(name,bytes,progress=()=>{}){
+    const auth=approval;
+    approval=null;
+    if(!auth||auth.until<=Date.now()||auth.action!==(bytes?'install':'reset'))fail('Enter your password again.');
     if(bytes&&bytes.length!==size)fail('Invalid model size.');
     const checksum=bytes?await hash(bytes):'';
     if(disk){
@@ -110,5 +131,5 @@ const Weights=(()=>{
     if(data.length!==size||await hash(data)!==info.checksum)fail('Weights changed or could not be verified. Reopen the app or reapply your .pth.');
     return data;
   }
-  return {status,authorize,save,getBytes,disk};
+  return {status,authorize,cancel,save,getBytes,disk};
 })();
