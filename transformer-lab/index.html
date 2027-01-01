@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f9ff">
+  <title>Transformer Lab · French to English</title>
+  <meta name="description" content="Open a French-to-English transformer and trace the connections through its encoder, decoder and PyTorch blocks.">
+  <link rel="icon" type="image/svg+xml" href="./mark.svg">
+  <link rel="stylesheet" href="./lab.css">
+  <script src="./model.js" defer></script>
+  <script src="./examples.js" defer></script>
+  <script src="./engine.js" defer></script>
+  <script src="./cylinder.js" defer></script>
+  <script src="./lab.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#overview" aria-label="Transformer Lab overview">
+      <img src="./mark.svg" alt="" width="37" height="37"><span>Transformer Lab</span>
+    </a>
+    <nav id="crumbs" aria-label="Model path"></nav>
+    <div class="top-actions">
+      <button id="guide" aria-label="Guide" class="guide button" title="How to use the lab"><i data-icon="book"></i><span>Guide</span></button>
+      <button id="source" class="button source" aria-label="View code" title="View PyTorch code"><i data-icon="code"></i><span>View code</span></button>
+    </div>
+  </header>
+  <main id="workspace" aria-label="Interactive French to English transformer">
+    <div id="viewport">
+      <div id="world">
+        <svg id="flow" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div id="scene"></div>
+        <form id="input-card" class="card french" autocomplete="off">
+          <div class="text-field">
+            <label for="french"><span class="flag fr"></span>French</label>
+            <input type="text" id="french" maxlength="300" lang="fr" value="La vie est belle." placeholder="French text" spellcheck="false" autocapitalize="sentences" enterkeyhint="go">
+          </div>
+          <div class="card-actions">
+            <button id="shuffle" type="button" class="icon" data-tip="Try another example" aria-label="Try another example"><i data-icon="shuffle"></i></button>
+            <button id="translate" class="button primary" type="submit"><i data-icon="play"></i><span>Translate</span></button>
+          </div>
+          <span class="port"></span>
+        </form>
+        <section id="output-card" class="card english" aria-label="English translation">
+          <span class="port"></span>
+          <div class="text-field">
+            <label for="english"><span class="flag uk"><svg viewBox="0 0 60 36" preserveAspectRatio="none"><path fill="#234697" d="M0 0h60v36H0z"/><path stroke="white" stroke-width="8" d="m0 0 60 36M0 36 60 0"/><path stroke="#f1384f" stroke-width="3.2" d="m-1 1 26 15m10 4 26 15M1 37l27-16m4-6L59-1"/><path stroke="white" stroke-width="12" d="M30 0v36M0 18h60"/><path stroke="#ed2841" stroke-width="7" d="M30 0v36M0 18h60"/></svg></span>English</label>
+            <output id="english" for="french" aria-live="polite" lang="en" class="wait">Your translation</output>
+          </div>
+          <div class="card-actions">
+            <button id="pick" type="button" class="button source" hidden>Model</button>
+            <button id="listen" class="icon" aria-label="Listen to English" data-tip="Listen"><i data-icon="speaker"></i></button>
+            <button id="copy" class="icon" aria-label="Copy translation" data-tip="Copy translation"><i data-icon="copy"></i></button>
+          </div>
+          <div id="load-meter" hidden><span></span></div>
+        </section>
+      </div>
+    </div>
+    <div class="dock">
+      <div class="tools">
+        <button id="minus" class="icon" aria-label="Zoom out" data-tip="Zoom out"><i data-icon="minus"></i></button>
+        <button id="zoom" class="icon" aria-label="Reset zoom" data-tip="Reset zoom">100%</button>
+        <button id="plus" class="icon" aria-label="Zoom in" data-tip="Zoom in"><i data-icon="plus"></i></button>
+        <span class="divide"></span>
+        <button id="fit" class="icon" aria-label="Fit to view" data-tip="Fit to view"><i data-icon="fit"></i></button>
+      </div>
+      <button id="motion" class="icon tools" aria-label="Pause animation" data-tip="Pause animation"><i data-icon="pause"></i></button>
+    </div>
+    <div id="model-meta">
+      <button id="model-info" class="button" title="Model details and sample sentences" aria-label="Model details and sample sentences"><span class="status-dot"></span><span id="engine-label">Model info</span><i data-icon="info"></i></button>
+      <small>Ai used only for frontend</small>
+    </div>
+    <input id="weight-picker" type="file" accept=".pth" hidden aria-label="Choose model checkpoint">
+  </main>
+  <div id="toast" role="status"></div>
+  <dialog id="panel" aria-label="Details"></dialog>
+</body>
+</html>
