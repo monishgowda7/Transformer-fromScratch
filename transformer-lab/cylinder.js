@@ -135,7 +135,7 @@
     }
     g.restore();
   }
-  function aperture(g,t,y,charge) {
+  function aperture(g,t,y,charge,receivesFrench) {
     // Rotating optical shutters, coaxial with the channel from the French input.
     const band=g.createRadialGradient(0,0,1,0,0,66);
     band.addColorStop(0,'#f7ffff');band.addColorStop(.13,'#8ffbff');
@@ -158,13 +158,14 @@
         if(i===3)flare(g,rad*Math.cos(b),y+tilt*rad*Math.sin(b),'#21efffab',.73);
       }
     }
-    const beamTop=Math.min(y-46,0);
     g.save();g.globalCompositeOperation='screen';
     const strength=1+.08*Math.sin(t*.0035)+.66*charge;
     halo(g,0,y,94*strength,19*strength,'#00deffc9');
     halo(g,0,y,34*strength,34*strength,'#00d4ffb0');
     halo(g,0,y,14*strength,10*strength,'#ffffff');
     g.restore();
+    if(!receivesFrench)return;
+    const beamTop=Math.min(y-46,0);
     const light=g.createLinearGradient(0,beamTop,0,y);
     light.addColorStop(0,'#0796ff36');light.addColorStop(.8,'#089eff85');light.addColorStop(1,'#00ebfff0');
     const w=3+charge*3;
@@ -223,7 +224,7 @@
       halo(fg,0,lev+40,182,18,ink+'93');
       fg.restore();
     }
-    aperture(fg,t,47.7-lift,pulse);
+    aperture(fg,t,47.7-lift,pulse,button.dataset.unit!=='decoder');
     coil(fg,61.4-lift,192,'#1adfff',t,0,pulse);
     coil(fg,89,190,'#00caff',t,2.42,pulse);
     coil(fg,205,189,'#8474ff',t,1.86,pulse);

@@ -112,7 +112,6 @@ function overview(){
 function splitView(){
   return `<div class="cylinder-pair arrive">${cylinder('encoder')}${cylinder('decoder')}</div>
   <span class="branch-label" data-target="encoder">French tokens</span>
-  <span class="branch-label" data-target="decoder">Padding mask</span>
   <span class="link-label">Context</span><span class="loop-label">Previous<br>tokens</span>
   <span class="prompt">${icon(touch.matches?'touch':'mouse')}<span>${gesture()} <span class="wide-prompt">a cylinder </span>to explore</span></span>`;
 }
@@ -176,22 +175,13 @@ function line(path,color,kind='',arrow=false,animated=true,dashed=false){
     (animated?`<path d="${path}" fill="none" stroke="${color}" stroke-width="3.6" pathLength="100" class="run" style="filter:drop-shadow(0 0 4px ${color})"/>`:'')+
     (kind&&world.classList.contains('busy')&&!paused?`<path d="${path}" fill="none" pathLength="100" stroke="white" stroke-width="2.4" class="signal ${kind}" style="color:${color}"/>`:'');
 }
-// The two signals share the French input port and split at the same point.
-// Matching path lengths keep the pulses together until they reach the fork.
-function frenchBranches(input,encoder,decoder){
-  const x=input.x, y=(input.b+encoder.t)/2;
-  let wires='';
-  for(const [name,unit] of [['encoder',encoder],['decoder',decoder]]){
-    const dir=Math.sign(unit.x-x);
-    const r=Math.max(0,Math.min(18,(unit.t-y)*.52,Math.abs(unit.x-x)*.25));
-    const path=`M${x} ${input.b}V${y}H${unit.x-dir*r}Q${unit.x} ${y} ${unit.x} ${y+r}V${unit.t-3}`;
-    wires+=`<g data-destination="${name}">${line(path,cyan,'first',true)}</g>`;
-    const label=$('[data-target="'+name+'"]',scene);
-    const offset=Math.max(Math.abs(unit.x-x)*.51,label.offsetWidth/2+12);
-    label.style.left=(x+dir*offset)+'px';
-    label.style.top=(y-16)+'px';
-  }
-  return wires+at(x,y,cyan,4.4)+at(x,y,'white',2);
+function frenchInput(input,encoder){
+  const y=(input.b+encoder.t)/2;
+  const label=$('[data-target="encoder"]',scene);
+  label.style.left=Math.min((input.x+encoder.x)/2,input.x-label.offsetWidth/2-12)+'px';
+  label.style.top=(y-16)+'px';
+  const path=route([input.x,input.b],[encoder.x,encoder.t-3],y);
+  return `<g data-destination="encoder">${line(path,cyan,'first',true)}</g>`;
 }
 function drawLines(){
   if(!view)return;
@@ -200,7 +190,7 @@ function drawLines(){
   if(view==='overview'||view==='transformer'){
     const f=rect($('.french')),e=rect($('.english'));
     const units=$$('.cylinder').map(el=>rect(el)),a=units[0],b=units.at(-1);
-    paths+=units.length===2?frenchBranches(f,a,b):line(route([f.x,f.b],[a.x,a.t],(f.b+a.t)/2),cyan,'first');
+    paths+=units.length===2?frenchInput(f,a):line(route([f.x,f.b],[a.x,a.t],(f.b+a.t)/2),cyan,'first');
     paths+=line(route([b.x,b.b],[e.x,e.t],(b.b+e.t)/2),violet,'last');
     if(units.length===2){
       paths+=line(`M${a.r-1} ${a.y}H${b.l-5}`,neutral,'middle',true);
@@ -389,7 +379,7 @@ function detail(which){
     <section class="explain" aria-label="${name} structure">
       <div class="switch"><a href="#encoder" ${dec?'':'aria-current="page"'}>Encoder</a><a href="#decoder" ${dec?'aria-current="page"':''}>Decoder</a></div>
       <h1>${name}</h1>
-      <p>${dec?'The decoder reads earlier English tokens. Cross-attention uses the encoder’s output and a mask from the French input to skip padding.':'The encoder reads the whole French sentence. Each token builds a representation that includes its surrounding context.'}</p>
+      <p>${dec?'The decoder reads earlier English tokens. Cross-attention uses the encoder’s output and skips padded positions using the source mask.':'The encoder reads the whole French sentence. Each token builds a representation that includes its surrounding context.'}</p>
       <dl class="facts"><div><dt>Layers</dt><dd>6</dd></div><div><dt>Heads</dt><dd>8</dd></div><div><dt>Dimensions</dt><dd>512</dd></div></dl>
       <div class="legend"><div><b></b>Forward pass</div><div><b></b>Residual connection</div>${dec?'<div><b></b>Encoder context</div>':''}</div>
       <div class="help-hint">${icon(touch.matches?'touch':'mouse')}${touch.matches?'Tap':'Click'} a block to see its code</div>
@@ -540,7 +530,7 @@ function showGuide(){
     <div class="guide-content">
       <section>${icon('shuffle')}<div><h3>Translate a sentence</h3><p>Enter French text and press Translate. Shuffle picks a new French input. The trained model generates every answer, so wording and punctuation may vary from what you expect.</p></div></section>
       <section>${icon('stacked')}<div><h3>Open the cylinders</h3><p>${gesture()} the Transformer, then open the Encoder or Decoder the same way. Use the path at the top to go back.</p></div></section>
-      <section>${icon('repeat')}<div><h3>Follow the French input</h3><p>The encoder reads French tokens. The decoder uses a mask from those tokens to skip padding when it reads the encoder’s context. The purple loop carries earlier English tokens, starting with [SOS].</p></div></section>
+      <section>${icon('repeat')}<div><h3>Follow the French input</h3><p>Only the encoder reads the French tokens. The decoder uses the encoder’s context and the English tokens generated so far to predict the next token. The purple loop starts with [SOS].</p></div></section>
       <section>${icon('attention')}<div><h3>Trace a layer</h3><p>The green dashed lines carry residuals to Add &amp; Norm. The outlined section repeats six times. The lights illustrate data flow.</p></div></section>
       <section>${icon('code')}<div><h3>Read the notebook</h3><p>Select a block to open its original Python code. Use the dropdown to see related definitions or Full model for the model and inference cells.</p></div></section>
       <section>${icon('fit')}<div><h3>Navigate the diagram</h3><p>Zoom in and drag the background to pan. Use Fit to reset. Press Enter to open a focused item and Esc to go back.</p></div></section>
