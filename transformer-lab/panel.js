@@ -19,7 +19,7 @@
     function beforeChange(){
       if(english.hasAttribute('aria-busy')){clearPending();textResult('Your translation','wait')}
     }
-    dialog('weights-panel','Model weights',
+    dialog('weights-panel','Model weights · v9',
       '<section class="wbody"><div class="wactive"><i>'+disk+'</i><div><div class="wkicker">Active · '+(Weights.disk?'This laptop':'This browser')+
       '</div><strong id="wname">Checking…</strong><small id="wmeta"></small></div></div>'+
       '<div id="wcontrols"></div><div id="wwork" hidden><div class="wrow"><span id="wstage"></span><span id="wpercent"></span></div><progress max="100"></progress></div>'+
@@ -109,7 +109,9 @@
       note.hidden=true;
       if(!info.locked){
         controls.innerHTML='<p>Weight changes are locked.</p><p class="whint">'+
-          (Weights.disk?'Run <b>Set-Owner-Password.bat</b> once in your project folder, then reopen Weights.':
+          (Weights.disk?(info.needsMigration?
+            'An older upload has a password. Run <b>Set-Owner-Password.bat</b>, enter that password, then choose your new owner password. Your weights stay in place.':
+            'Run <b>Set-Owner-Password.bat</b> once in your project folder, then reopen Weights.'):
             'Use your private copy or open the project with <b>Start.bat</b> to set up an owner password.')+'</p>';
         return;
       }
@@ -119,7 +121,8 @@
         '<input id="wpassword" type="password" required maxlength="255" placeholder="Enter password" autocomplete="off">'+
         '<button type="submit" class="button primary">'+lock+(reset?'Restore original':'Unlock upload')+'</button></form>'+
         (reset?'<button class="button source" id="wback" type="button">Cancel</button>':
-          '<p class="whint">Verify your password to choose a .pth file.</p>'+
+          (Weights.disk?'<p class="whint">To change your local password, run <b>Set-Owner-Password.bat</b> in the project folder.</p>':
+            '<p class="whint">Verify your password to choose a .pth file.</p>')+
           (info.name?'<button type="button" class="wreset">Restore original weights</button>':''));
       if(q('.wreset'))q('.wreset').onclick=()=>form(true);
       if(q('#wback'))q('#wback').onclick=()=>form();

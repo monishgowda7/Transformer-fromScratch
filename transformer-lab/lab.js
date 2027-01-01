@@ -53,7 +53,7 @@ async function openUnit(button){
   const name=button.dataset.unit;
   if(!paused&&button.animate){
     opening=button;
-    const duration=440;
+    const duration=290;
     const ease='cubic-bezier(.28,.02,.25,1)';
     const pulse=document.createElement('span');
     pulse.className='release-ring';button.append(pulse);
@@ -72,7 +72,7 @@ async function openUnit(button){
       el.animate([{opacity:1},{opacity:0}],{duration:205,fill:'forwards'});
     }
     for(const other of $$('.cylinder',scene))if(other!==button){
-      other.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(.83)'}],{duration:340,fill:'forwards'});
+      other.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(.83)'}],{duration:240,fill:'forwards'});
     }
     svg.animate([{opacity:1},{opacity:0}],{duration:220,fill:'forwards'});
     const flash=pulse.animate([{opacity:0,transform:'scale(.5)'},{opacity:1,transform:'scale(1.05)',offset:.5},
@@ -139,20 +139,20 @@ function render(){
   Cylinder.attach();bindOpen();
   resetZoom();
   fitSentences();
-  drawLines();
+  if(deep)drawLines();
   if(view==='transformer' && previous==='overview' && !paused) {
     // Draw the wires at their final positions, then reveal the split.
     $$('.cylinder',scene).forEach(unit=>{
       const offset=world.clientWidth/2-rect(unit).x;
-      unit.animate([{transform:'translateX('+offset+'px) scale(.79)',opacity:0},{transform:'translateX(0) scale(1)',opacity:1}],{duration:470,easing:'cubic-bezier(.2,.8,.3,1)'});
+      unit.animate([{transform:'translateX('+offset+'px) scale(.79)',opacity:0},{transform:'translateX(0) scale(1)',opacity:1}],{duration:290,easing:'cubic-bezier(.2,.8,.3,1)'});
     });
-    svg.animate([{opacity:0},{opacity:0,offset:.48},{opacity:1}],{duration:540}).finished.then(drawLines,()=>{});
+    svg.animate([{opacity:0},{opacity:0,offset:.48},{opacity:1}],{duration:320}).finished.then(drawLines,()=>{});
   }else if(deep&&fromCylinder&&!paused){
     $$('.block',scene).forEach((block,i)=>{
       block.animate([{opacity:0,clipPath:'inset(0 49% round 12px)'},{opacity:1,clipPath:'inset(0 0 round 12px)'}],
-        {duration:310,delay:52*i,easing:'ease-out',fill:'backwards'});
+        {duration:210,delay:24*i,easing:'ease-out',fill:'backwards'});
     });
-    svg.animate([{opacity:0},{opacity:1}],{duration:550,delay:80,fill:'backwards'});
+    svg.animate([{opacity:0},{opacity:1}],{duration:330,delay:35,fill:'backwards'});
   }
   $('#crumbs').scrollLeft=$('#crumbs').scrollWidth;
 }
@@ -253,7 +253,7 @@ function fitSentences(){
   }else workspace.style.removeProperty('min-height');
   drawLines();
 }
-new ResizeObserver(()=>{setZoom(scale);fitSentences();drawLines()}).observe(world);
+new ResizeObserver(()=>{setZoom(scale);fitSentences();if($('#input-card').hidden)drawLines()}).observe(world);
 document.fonts.ready.then(fitSentences);
 french.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('#input-card').requestSubmit()}
@@ -288,8 +288,16 @@ function textResult(text,mode=''){
   $('#copy').hidden=$('#listen').hidden=mode==='missing';
   $('#copy').disabled=$('#listen').disabled=mode!=='delivered';
   if(!('speechSynthesis' in window))$('#listen').hidden=true;
-  fitSentences();
+  // Output tokens usually leave the two cards at the same height.
+  // Avoid resetting the textarea and recalculating all wires for every token.
+  const needsWide=french.value.length>23||french.value.includes('\n')||text.length>26||text.includes('\n');
+  if(!$('#input-card').hidden&&
+     (needsWide!==world.classList.contains('long-text')||mode!=='stream'||$('#output-card').offsetHeight!==lastHeight)){
+    fitSentences();
+    lastHeight=$('#output-card').offsetHeight;
+  }
 }
+let lastHeight=0;
 function clearPending(){
   generation++;ModelEngine.stop();window.speechSynthesis?.cancel();
   world.classList.remove('busy');meter.hidden=true;idle();
@@ -307,8 +315,14 @@ async function translate(word,file){
   world.classList.add('busy');$('#translate').disabled=true;
   drawLines();if(!paused)Cylinder.activate();
   let partial='',paint=0;
+  let lastProgress=-1;
   function update(m){
     if(request!==generation)return;
+    if(m.percent!=null){
+      const now=performance.now();
+      if(lastProgress>=0&&now-lastProgress<90&&m.percent!==100)return;
+      lastProgress=now;
+    }
     meter.hidden=m.percent==null;
     if(!meter.hidden)meter.firstElementChild.style.width=m.percent+'%';
     if(m.type==='progress'){
@@ -448,7 +462,15 @@ function dialog(kind,heading,body){
   if(!panel.open)panel.showModal();
   panel.scrollTop=0;
 }
-panel.addEventListener('click',e=>{if(e.target===panel&&e.detail<2)panel.close()});
+// A modal normally consumes the first click on the visible toolbar.
+panel.addEventListener('click',e=>{
+  if(e.target!==panel||e.detail>1)return;
+  const rect=panel.getBoundingClientRect();
+  const hit=r=>e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;
+  const target=!hit(rect)&&$$('.top-actions button').find(b=>hit(b.getBoundingClientRect()));
+  panel.close();
+  if(target)target.click();
+});
 panel.addEventListener('close',()=>{$$('.inspecting').forEach(el=>el.classList.remove('inspecting'))});
 function highlight(code){
   const regex=/(#[^\n]*|"[^"\n]*"|\b(?:def|class|return|import|from|for|in|if|is|not|assert|break|None|True|False|and|or)\b|\bself\b|\b[A-Z][\w]*\b|\b\d+(?:\.\d+)?\b|\b\w+(?=\())/g;
@@ -463,6 +485,8 @@ function highlight(code){
     return '<span class="row">'+parts+escapeHtml(row.slice(pos))+'</span>'
   }).join('\n');
 }
+// Notebook cells are immutable. Reuse highlighted nodes across panel visits.
+const rendered=new Map();
 function showCode(key){
   const block=reference.block(key,view),node=$('[data-block="'+key+'"]',scene);
   if(node)node.classList.add('inspecting');
@@ -484,12 +508,13 @@ function showCode(key){
       </section>
     </div>`);
   const chooser=$('#cell-source');
-  // Keep previously visited cells, including the full notebook, while this panel is open.
-  const rendered=new Map();
   const codePane=$('.code-main',panel);
+  let shown=null;
   function display(full){
     const current=sections[Number(chooser.value)];
     const code=full?reference.complete:current.text;
+    if(shown===code)return;
+    shown=code;
     chooser.hidden=full;
     $('#full-source').hidden=!full;
     if(!rendered.has(code)){
@@ -503,7 +528,7 @@ function showCode(key){
     $('#full-code').setAttribute('aria-pressed',full);
     if($('.usage',panel))$('.usage',panel).hidden=full||chooser.value!=='0';
     $('.code-view',panel).scrollTop=0;
-    $('.code-main',panel).scrollLeft=0;
+    codePane.scrollLeft=0;
     $('#copy-code').onclick=()=>copyValue(code,$('#copy-code'));
   }
   chooser.onchange=()=>display(false);

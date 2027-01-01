@@ -253,8 +253,10 @@
   modal.addEventListener('close',start);
   function tick(now) {
     if(!units.size||stopped||document.hidden||modal.open){frame=0;return}
-    if(now-last>=32) {
-      clock+=Math.min(now-last,50);last=now;
+    // Leave time for browser input and rendering on busy laptops.
+    const interval=document.getElementById('world').classList.contains('busy')?65:32;
+    if(now-last>=interval) {
+      clock+=Math.min(now-last,90);last=now;
       for(const u of units)draw(u,clock+u.delay*7,now);
     }
     frame=requestAnimationFrame(tick);

@@ -155,7 +155,7 @@ label[for=french]{cursor:text}
 #flow .signal.middle{animation-delay:.27s}
 .busy #translate svg{animation:blink .55s ease-in-out infinite alternate}
 .delivered{animation:appear .42s ease-out}
-#scene>.arrive{animation:open .45s cubic-bezier(.15,.85,.22,1) both}
+#scene>.arrive{animation:open .2s cubic-bezier(.15,.85,.22,1) both}
 #scene .pulse{animation:hint .54s ease}
 @keyframes hint{45%{color:#0739af;filter:saturate(1.8)}}
 @keyframes open{from{opacity:0}to{opacity:1}}
@@ -333,10 +333,8 @@ body:has(#panel[open]) .busy #translate svg{animation-play-state:paused}
   .graph.decoder{width:64cqw}
 }
 /* Dialogs and code explorer */
-dialog{padding:0;color:var(--ink);background:#ffffff;box-shadow:0 27px 100px #112f6b30;border:1px solid #c8d9ef;border-radius:21px;overflow:hidden;width:min(510px,calc(100vw - 28px));max-width:100%;max-height:90dvh}
-dialog::backdrop{background:#2946754d;backdrop-filter:blur(4px)}
-dialog[open]{animation:dialogIn .18s ease-out}
-@keyframes dialogIn{from{opacity:0;transform:translateY(7px)}}
+dialog{padding:0;color:var(--ink);background:#ffffff;box-shadow:0 12px 36px #112f6b28;border:1px solid #c8d9ef;border-radius:21px;overflow:hidden;width:min(510px,calc(100vw - 28px));max-width:100%;max-height:90dvh}
+dialog::backdrop{background:#2946754d}
 .sheet{display:flex;flex-direction:column;max-height:min(88dvh,820px);min-height:0}
 .dialog-head,.description,.intro,.guide-content,.guide-bottom{padding:0 26px}
 .dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:20px;padding-bottom:17px;flex-shrink:0}
@@ -365,10 +363,8 @@ h2{font:700 1.45rem/1.24 Space,Inter,sans-serif;letter-spacing:-.041em}
 #example-list button:hover{background:#eff6ff}
 .empty{text-align:center;padding:32px 0}
 dialog.code-panel{position:fixed;max-height:100dvh;height:100dvh;margin:0 0 0 auto;width:min(635px,100vw);border-radius:0;border-width:0 0 0 1px;background:#ffffff}
-.code-panel::backdrop{background:#22396328;backdrop-filter:blur(1px)}
+.code-panel::backdrop{background:#22396328}
 .code-panel .sheet{height:100%;max-height:100%}
-.code-panel[open]{animation:slideIn .24s cubic-bezier(.22,.75,.35,1)}
-@keyframes slideIn{from{transform:translateX(57px);opacity:0}}
 .code-panel h2{font-size:1.62rem}
 .code-panel .dialog-head{padding-top:25px;padding-bottom:11px}
 .description{padding-bottom:14px}
@@ -388,7 +384,7 @@ pre code{font:inherit;counter-reset:line}
 #copy-code{padding:0 10px;height:32px;font-size:.84rem;color:#304575;background:#f8fbff;border:1px solid #cdddf7;border-radius:8px}
 #copy-code:hover{color:#1543b7;background:#e9f1ff}
 #copy-code svg{width:15px;height:15px}
-.code-main{padding:18px 20px 22px 0;outline-offset:-2px}
+.code-main{contain:layout paint;padding:18px 20px 22px 0;outline-offset:-2px}
 .code-main .row:before{display:inline-block;counter-increment:line;content:counter(line);min-width:3.1em;text-align:right;padding-right:1.55em;color:#667da3;user-select:none}
 .kw{color:#772abb}.type{color:#096680}.func{color:#0d4bc0}.num{color:#a5430c}.self{color:#b32759}.string{color:#227139}.comment{color:#596c87}
 @media(max-width:650px){
@@ -408,9 +404,11 @@ pre code{font:inherit;counter-reset:line}
   .guide-panel .sheet,.examples .sheet{max-height:84dvh;overflow:auto}
   .guide-content{flex-shrink:0}#example-list{flex-shrink:0}
 }
-@media(prefers-reduced-motion:reduce){
-  dialog[open],.code-panel[open]{animation:none}
-}
+/* Make toolbar and panel feedback immediate, even during translation. */
+.top-actions button,.code-tabs button,.switch a{transition:none}
+.paused *,.paused *::before,.paused *::after{animation:none!important;transition:none!important}
+body:has(#panel[open]) .topbar{isolation:isolate}
+
 /* Model and source controls */
 #model-meta{position:absolute;right:var(--outer);z-index:2;bottom:max(24px,env(safe-area-inset-bottom));display:grid;justify-items:end;gap:1px;color:#516483}
 #model-meta small{font-size:.8rem;white-space:nowrap;color:#526689;line-height:1.3;letter-spacing:-.01em}
@@ -1507,8 +1505,10 @@ async function init(file,provided){
   modal.addEventListener('close',start);
   function tick(now) {
     if(!units.size||stopped||document.hidden||modal.open){frame=0;return}
-    if(now-last>=32) {
-      clock+=Math.min(now-last,50);last=now;
+    // Leave time for browser input and rendering on busy laptops.
+    const interval=document.getElementById('world').classList.contains('busy')?65:32;
+    if(now-last>=interval) {
+      clock+=Math.min(now-last,90);last=now;
       for(const u of units)draw(u,clock+u.delay*7,now);
     }
     frame=requestAnimationFrame(tick);
@@ -1604,7 +1604,7 @@ async function openUnit(button){
   const name=button.dataset.unit;
   if(!paused&&button.animate){
     opening=button;
-    const duration=440;
+    const duration=290;
     const ease='cubic-bezier(.28,.02,.25,1)';
     const pulse=document.createElement('span');
     pulse.className='release-ring';button.append(pulse);
@@ -1623,7 +1623,7 @@ async function openUnit(button){
       el.animate([{opacity:1},{opacity:0}],{duration:205,fill:'forwards'});
     }
     for(const other of $$('.cylinder',scene))if(other!==button){
-      other.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(.83)'}],{duration:340,fill:'forwards'});
+      other.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(.83)'}],{duration:240,fill:'forwards'});
     }
     svg.animate([{opacity:1},{opacity:0}],{duration:220,fill:'forwards'});
     const flash=pulse.animate([{opacity:0,transform:'scale(.5)'},{opacity:1,transform:'scale(1.05)',offset:.5},
@@ -1690,20 +1690,20 @@ function render(){
   Cylinder.attach();bindOpen();
   resetZoom();
   fitSentences();
-  drawLines();
+  if(deep)drawLines();
   if(view==='transformer' && previous==='overview' && !paused) {
     // Draw the wires at their final positions, then reveal the split.
     $$('.cylinder',scene).forEach(unit=>{
       const offset=world.clientWidth/2-rect(unit).x;
-      unit.animate([{transform:'translateX('+offset+'px) scale(.79)',opacity:0},{transform:'translateX(0) scale(1)',opacity:1}],{duration:470,easing:'cubic-bezier(.2,.8,.3,1)'});
+      unit.animate([{transform:'translateX('+offset+'px) scale(.79)',opacity:0},{transform:'translateX(0) scale(1)',opacity:1}],{duration:290,easing:'cubic-bezier(.2,.8,.3,1)'});
     });
-    svg.animate([{opacity:0},{opacity:0,offset:.48},{opacity:1}],{duration:540}).finished.then(drawLines,()=>{});
+    svg.animate([{opacity:0},{opacity:0,offset:.48},{opacity:1}],{duration:320}).finished.then(drawLines,()=>{});
   }else if(deep&&fromCylinder&&!paused){
     $$('.block',scene).forEach((block,i)=>{
       block.animate([{opacity:0,clipPath:'inset(0 49% round 12px)'},{opacity:1,clipPath:'inset(0 0 round 12px)'}],
-        {duration:310,delay:52*i,easing:'ease-out',fill:'backwards'});
+        {duration:210,delay:24*i,easing:'ease-out',fill:'backwards'});
     });
-    svg.animate([{opacity:0},{opacity:1}],{duration:550,delay:80,fill:'backwards'});
+    svg.animate([{opacity:0},{opacity:1}],{duration:330,delay:35,fill:'backwards'});
   }
   $('#crumbs').scrollLeft=$('#crumbs').scrollWidth;
 }
@@ -1804,7 +1804,7 @@ function fitSentences(){
   }else workspace.style.removeProperty('min-height');
   drawLines();
 }
-new ResizeObserver(()=>{setZoom(scale);fitSentences();drawLines()}).observe(world);
+new ResizeObserver(()=>{setZoom(scale);fitSentences();if($('#input-card').hidden)drawLines()}).observe(world);
 document.fonts.ready.then(fitSentences);
 french.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('#input-card').requestSubmit()}
@@ -1839,8 +1839,16 @@ function textResult(text,mode=''){
   $('#copy').hidden=$('#listen').hidden=mode==='missing';
   $('#copy').disabled=$('#listen').disabled=mode!=='delivered';
   if(!('speechSynthesis' in window))$('#listen').hidden=true;
-  fitSentences();
+  // Output tokens usually leave the two cards at the same height.
+  // Avoid resetting the textarea and recalculating all wires for every token.
+  const needsWide=french.value.length>23||french.value.includes('\n')||text.length>26||text.includes('\n');
+  if(!$('#input-card').hidden&&
+     (needsWide!==world.classList.contains('long-text')||mode!=='stream'||$('#output-card').offsetHeight!==lastHeight)){
+    fitSentences();
+    lastHeight=$('#output-card').offsetHeight;
+  }
 }
+let lastHeight=0;
 function clearPending(){
   generation++;ModelEngine.stop();window.speechSynthesis?.cancel();
   world.classList.remove('busy');meter.hidden=true;idle();
@@ -1858,8 +1866,14 @@ async function translate(word,file){
   world.classList.add('busy');$('#translate').disabled=true;
   drawLines();if(!paused)Cylinder.activate();
   let partial='',paint=0;
+  let lastProgress=-1;
   function update(m){
     if(request!==generation)return;
+    if(m.percent!=null){
+      const now=performance.now();
+      if(lastProgress>=0&&now-lastProgress<90&&m.percent!==100)return;
+      lastProgress=now;
+    }
     meter.hidden=m.percent==null;
     if(!meter.hidden)meter.firstElementChild.style.width=m.percent+'%';
     if(m.type==='progress'){
@@ -1999,7 +2013,15 @@ function dialog(kind,heading,body){
   if(!panel.open)panel.showModal();
   panel.scrollTop=0;
 }
-panel.addEventListener('click',e=>{if(e.target===panel&&e.detail<2)panel.close()});
+// A modal normally consumes the first click on the visible toolbar.
+panel.addEventListener('click',e=>{
+  if(e.target!==panel||e.detail>1)return;
+  const rect=panel.getBoundingClientRect();
+  const hit=r=>e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;
+  const target=!hit(rect)&&$$('.top-actions button').find(b=>hit(b.getBoundingClientRect()));
+  panel.close();
+  if(target)target.click();
+});
 panel.addEventListener('close',()=>{$$('.inspecting').forEach(el=>el.classList.remove('inspecting'))});
 function highlight(code){
   const regex=/(#[^\n]*|"[^"\n]*"|\b(?:def|class|return|import|from|for|in|if|is|not|assert|break|None|True|False|and|or)\b|\bself\b|\b[A-Z][\w]*\b|\b\d+(?:\.\d+)?\b|\b\w+(?=\())/g;
@@ -2014,6 +2036,8 @@ function highlight(code){
     return '<span class="row">'+parts+escapeHtml(row.slice(pos))+'</span>'
   }).join('\n');
 }
+// Notebook cells are immutable. Reuse highlighted nodes across panel visits.
+const rendered=new Map();
 function showCode(key){
   const block=reference.block(key,view),node=$('[data-block="'+key+'"]',scene);
   if(node)node.classList.add('inspecting');
@@ -2035,12 +2059,13 @@ function showCode(key){
       </section>
     </div>`);
   const chooser=$('#cell-source');
-  // Keep previously visited cells, including the full notebook, while this panel is open.
-  const rendered=new Map();
   const codePane=$('.code-main',panel);
+  let shown=null;
   function display(full){
     const current=sections[Number(chooser.value)];
     const code=full?reference.complete:current.text;
+    if(shown===code)return;
+    shown=code;
     chooser.hidden=full;
     $('#full-source').hidden=!full;
     if(!rendered.has(code)){
@@ -2054,7 +2079,7 @@ function showCode(key){
     $('#full-code').setAttribute('aria-pressed',full);
     if($('.usage',panel))$('.usage',panel).hidden=full||chooser.value!=='0';
     $('.code-view',panel).scrollTop=0;
-    $('.code-main',panel).scrollLeft=0;
+    codePane.scrollLeft=0;
     $('#copy-code').onclick=()=>copyValue(code,$('#copy-code'));
   }
   chooser.onchange=()=>display(false);
@@ -2137,7 +2162,7 @@ render();
     function beforeChange(){
       if(english.hasAttribute('aria-busy')){clearPending();textResult('Your translation','wait')}
     }
-    dialog('weights-panel','Model weights',
+    dialog('weights-panel','Model weights · v9',
       '<section class="wbody"><div class="wactive"><i>'+disk+'</i><div><div class="wkicker">Active · '+(Weights.disk?'This laptop':'This browser')+
       '</div><strong id="wname">Checking…</strong><small id="wmeta"></small></div></div>'+
       '<div id="wcontrols"></div><div id="wwork" hidden><div class="wrow"><span id="wstage"></span><span id="wpercent"></span></div><progress max="100"></progress></div>'+
@@ -2227,7 +2252,9 @@ render();
       note.hidden=true;
       if(!info.locked){
         controls.innerHTML='<p>Weight changes are locked.</p><p class="whint">'+
-          (Weights.disk?'Run <b>Set-Owner-Password.bat</b> once in your project folder, then reopen Weights.':
+          (Weights.disk?(info.needsMigration?
+            'An older upload has a password. Run <b>Set-Owner-Password.bat</b>, enter that password, then choose your new owner password. Your weights stay in place.':
+            'Run <b>Set-Owner-Password.bat</b> once in your project folder, then reopen Weights.'):
             'Use your private copy or open the project with <b>Start.bat</b> to set up an owner password.')+'</p>';
         return;
       }
@@ -2237,7 +2264,8 @@ render();
         '<input id="wpassword" type="password" required maxlength="255" placeholder="Enter password" autocomplete="off">'+
         '<button type="submit" class="button primary">'+lock+(reset?'Restore original':'Unlock upload')+'</button></form>'+
         (reset?'<button class="button source" id="wback" type="button">Cancel</button>':
-          '<p class="whint">Verify your password to choose a .pth file.</p>'+
+          (Weights.disk?'<p class="whint">To change your local password, run <b>Set-Owner-Password.bat</b> in the project folder.</p>':
+            '<p class="whint">Verify your password to choose a .pth file.</p>')+
           (info.name?'<button type="button" class="wreset">Restore original weights</button>':''));
       if(q('.wreset'))q('.wreset').onclick=()=>form(true);
       if(q('#wback'))q('#wback').onclick=()=>form();

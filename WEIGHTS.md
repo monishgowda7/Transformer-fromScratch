@@ -14,13 +14,13 @@ The first translation in a new tab loads the model into memory. Further translat
 
 ## Changing weights
 
-On a fresh GitHub copy, double-click **Set-Owner-Password.bat** once on your Windows account. Choose and confirm a private password in the terminal. The setup tool cannot replace an existing password. The GitHub repository contains no preset password.
+On a fresh GitHub copy, double-click **Set-Owner-Password.bat** once on your Windows account. Choose and confirm a private password in the terminal. To change an existing password, run the same file and enter your current password first. Enter the new password twice, then reopen **Weights**. This keeps your saved model in place. The GitHub repository contains no preset password.
 
 1. Open **Weights**, enter your owner password and click **Unlock upload**.
 2. Choose your **.pth** file and select **Apply weights**. Use an FP32 state dictionary from the same Transformer and tokenizers, saved with `torch.save(model.state_dict(), "better.pth")`.
 3. After **New weights saved and active**, select **Done**. Closing or cancelling the dialog locks the controls again. An unused file picker locks after two minutes.
 
-The launcher keeps the owner settings in `%LOCALAPPDATA%\TransformerLab\owner.json`. A private build uses its own preset and provisions this local setting when missing. Older saved weights still work. Their embedded password is only used when no private preset or separate owner record exists.
+The launcher keeps the owner settings in `%LOCALAPPDATA%\TransformerLab\owner.json`. A private build uses its own preset and provisions this local setting when missing. Older saved weights still translate offline. If you only have a password from an older upload, use it in **Set-Owner-Password.bat** to confirm ownership and set your local password. The launcher no longer uses a password embedded in a model to authorize changes through the interface. New uploads store the model separately from your owner settings.
 
 The app checks all 257 tensors and tests a translation before saving. A wrong password, invalid checkpoint or failed write leaves the previous saved model in place. It switches to the selected file without scoring training quality. Keep your source .pth as a backup. To switch back manually, select **Restore original weights** and enter your password.
 
