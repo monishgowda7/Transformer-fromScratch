@@ -5,12 +5,17 @@
   const disk=svg('<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/>');
   const lock=svg('<rect x="5" y="10.5" width="14" height="10.5" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2"/>');
   button.innerHTML=upload+'<span>Weights</span>';
-  let busy=false;
+  let busy=false,latest=null,reading=null;
+  function refresh(){
+    if(!reading)reading=Weights.summary().finally(()=>{reading=null});
+    return reading;
+  }
   function badge(info){
+    latest=info;
     button.classList.toggle('custom-model',!!info.name);
     button.title='Active weights · '+(info.name||'Best_translation_weights.pth');
   }
-  Weights.status().then(badge).catch(()=>{button.title='Open model weights'});
+  refresh().then(badge).catch(()=>{button.title='Open model weights'});
   panel.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
   panel.addEventListener('click',e=>{if(busy&&e.target===panel)e.stopImmediatePropagation()},true);
   button.onclick=async()=>{
@@ -19,7 +24,7 @@
     function beforeChange(){
       if(english.hasAttribute('aria-busy')){clearPending();textResult('Your translation','wait')}
     }
-    dialog('weights-panel','Model weights · v9',
+    dialog('weights-panel','Model weights · v10',
       '<section class="wbody"><div class="wactive"><i>'+disk+'</i><div><div class="wkicker">Active · '+(Weights.disk?'This laptop':'This browser')+
       '</div><strong id="wname">Checking…</strong><small id="wmeta"></small></div></div>'+
       '<div id="wcontrols"></div><div id="wwork" hidden><div class="wrow"><span id="wstage"></span><span id="wpercent"></span></div><progress max="100"></progress></div>'+
@@ -49,7 +54,7 @@
       }finally{
         busy=false;close.disabled=false;controls.inert=false;controls.classList.remove('working');work.hidden=true;if(!english.hasAttribute('aria-busy'))idle();
         if(!note.hidden){
-          q('#wpassword')?.focus();
+          q('#wpassword')?.focus({preventScroll:true});
           note.scrollIntoView({block:'nearest'});
         }
       }
@@ -127,7 +132,10 @@
       if(q('.wreset'))q('.wreset').onclick=()=>form(true);
       if(q('#wback'))q('#wback').onclick=()=>form();
       const pass=q('#wpassword');
-      pass.oninput=()=>{note.hidden=true;pass.removeAttribute('aria-invalid')};
+      // Typing normally has no JS work. Clear a previous error only once.
+      pass.spellcheck=false;
+      pass.autocapitalize='none';
+      pass.focus({preventScroll:true});
       q('form').onsubmit=e=>{
         e.preventDefault();
         run('Checking password',async()=>{
@@ -137,6 +145,11 @@
             await check;
           }catch(error){
             pass.setAttribute('aria-invalid','true');
+            pass.oninput=()=>{
+              pass.oninput=null;
+              pass.removeAttribute('aria-invalid');
+              note.hidden=true;
+            };
             throw error;
           }
           if(!panel.open||!controls.isConnected){relock();return}
@@ -148,7 +161,29 @@
         });
       };
     }
-    panel.addEventListener('close',()=>{relock();controls.replaceChildren()},{once:true});
-    await run('Reading model details',async()=>{display(await Weights.status());form()});
+    function closed(){
+      // A queued close event can belong to a previous dialog on a fast switch.
+      if(panel.open&&controls.isConnected)return;
+      panel.removeEventListener('close',closed);
+      relock();
+      controls.replaceChildren();
+    }
+    panel.addEventListener('close',closed);
+    // Render known details synchronously. Never cache a password or an approval.
+    if(latest){display(latest);form()}
+    try{
+      const next=await refresh();
+      if(!panel.open||!controls.isConnected||busy)return;
+      const changed=!info||info.id!==next.id||info.locked!==next.locked||
+        info.needsMigration!==next.needsMigration;
+      const changedLabel=changed||info.name!==next.name||info.project!==next.project;
+      if(changedLabel)display(next);
+      if(changed)form();
+    }catch(error){
+      if(!panel.open||!controls.isConnected||busy)return;
+      note.textContent=error.message||'Could not refresh model details. Reopen Weights.';
+      note.className='wmessage werror';
+      note.hidden=false;
+    }
   };
 })();

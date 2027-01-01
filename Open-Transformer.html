@@ -495,7 +495,7 @@ body:not(.deep){overflow-y:auto}
 #weights{color:#154eb9;background:#eff5ff;border-color:#c6dafd;position:relative}
 #weights:hover{background:#e2eeff;border-color:#a7c4f7}
 #weights.custom-model::after{content:"";position:absolute;right:-3px;top:-3px;border-radius:50%;background:#02947d;width:10px;height:10px;border:2px solid #fff}
-dialog.weights-panel{width:min(458px,calc(100vw - 24px))}
+dialog.weights-panel{contain:layout paint;isolation:isolate;transform:translateZ(0);width:min(458px,calc(100vw - 24px))}
 .weights-panel .sheet{overflow:auto;overscroll-behavior:contain}
 .weights-panel .dialog-head{padding:21px 24px 14px}
 .wbody{padding:0 24px 24px;min-width:0;font-size:1rem;color:var(--muted);line-height:1.55}
@@ -512,7 +512,7 @@ dialog.weights-panel{width:min(458px,calc(100vw - 24px))}
 #wcontrols.working{opacity:.54}
 .wbody .button{height:43px;width:100%}
 .wlabel{margin-bottom:-6px;color:#25395d;font-size:.9rem;font-weight:700}
-#wpassword{background:white;border:1px solid #cdd9eb;padding:11px 13px;color:var(--ink);border-radius:10px;min-height:44px;font-size:1rem}
+#wpassword{min-width:0;contain:paint;transform:translateZ(0);background:white;border:1px solid #cdd9eb;padding:11px 13px;color:var(--ink);border-radius:10px;min-height:44px;font-size:1rem}
 #wconfirm:focus,#wpassword:focus,.wpick:focus-within{border-color:#4586ee;box-shadow:0 0 0 3px #1c6ee314}
 #wpassword[aria-invalid=true]{border-color:#cf344d}
 .wpick{display:flex;gap:9px;justify-content:center;align-items:center;position:relative;overflow:hidden;background:#f6faff;color:#2054ad;border:1.5px dashed #a1bfe8;border-radius:12px;cursor:pointer;padding:16px 12px;font-weight:700;font-size:.88rem}
@@ -548,6 +548,9 @@ dialog.weights-panel{width:min(458px,calc(100vw - 24px))}
 }
 @media(max-width:320px){.brand img{display:none}}
 .whint{font-size:.86rem;text-align:center;line-height:1.45}
+
+.weights-panel .button,.weights-panel .icon{transition:none}
+.weights-panel .button:active:not(:disabled){filter:brightness(.95)}
 
 </style>
   
@@ -867,6 +870,8 @@ const Weights=(()=>{
     const entry=await local('info');
     return {id:entry?.id||'',name:entry?.name||'',checksum:entry?.checksum||'',locked:!!owner(entry)};
   }
+  // UI metadata never supplies bytes, authorization or a verified checksum.
+  const summary=()=>disk?request('summary'):status();
   function cancel(){
     const old=approval;
     approval=null;
@@ -876,9 +881,7 @@ const Weights=(()=>{
     cancel();
     if(!password)fail('Enter the owner password.');
     if(!['install','reset'].includes(action))fail('Choose a weight action.');
-    const info=await status();
-    if(!info.locked)fail('Owner password is not configured. Weight changes are locked.');
-    if(info.id!==expected)fail('Model changed. Reopen Weights.');
+    // The launcher checks the current owner, action and model ID on each unlock.
     if(disk){
       const result=await request('unlock',JSON.stringify({password,expected,action}));
       if(!result?.token)fail('Could not verify the owner. Reopen Weights.');
@@ -932,7 +935,7 @@ const Weights=(()=>{
     if(!blob)fail('Weights are missing. Reapply your .pth in Weights.');
     return {blob,checksum};
   }
-  return {status,authorize,cancel,save,source,disk};
+  return {status,summary,authorize,cancel,save,source,disk};
 })();
 
 </script>
@@ -1867,8 +1870,22 @@ async function translate(word,file){
   drawLines();if(!paused)Cylinder.activate();
   let partial='',paint=0;
   let lastProgress=-1;
+  let deferred=null;
+  function flush(){
+    if(panel.open||!deferred)return;
+    const message=deferred;
+    deferred=null;
+    update(message);
+  }
+  panel.addEventListener('close',flush);
   function update(m){
     if(request!==generation)return;
+    // Keep the model running without painting tokens beneath the password field.
+    if(panel.open&&panel.classList.contains('weights-panel')&&m.type!=='ready'){
+      deferred=m;
+      return;
+    }
+    deferred=null;
     if(m.percent!=null){
       const now=performance.now();
       if(lastProgress>=0&&now-lastProgress<90&&m.percent!==100)return;
@@ -1900,6 +1917,7 @@ async function translate(word,file){
     textResult(e.message||'Could not translate. Please retry.','missing');
     setStatus('Model help');
   }finally{
+    panel.removeEventListener('close',flush);
     if(paint)cancelAnimationFrame(paint);
     if(request===generation){
       world.classList.remove('busy');meter.hidden=true;$('#translate').disabled=false;
@@ -2148,12 +2166,17 @@ render();
   const disk=svg('<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/>');
   const lock=svg('<rect x="5" y="10.5" width="14" height="10.5" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2"/>');
   button.innerHTML=upload+'<span>Weights</span>';
-  let busy=false;
+  let busy=false,latest=null,reading=null;
+  function refresh(){
+    if(!reading)reading=Weights.summary().finally(()=>{reading=null});
+    return reading;
+  }
   function badge(info){
+    latest=info;
     button.classList.toggle('custom-model',!!info.name);
     button.title='Active weights · '+(info.name||'Best_translation_weights.pth');
   }
-  Weights.status().then(badge).catch(()=>{button.title='Open model weights'});
+  refresh().then(badge).catch(()=>{button.title='Open model weights'});
   panel.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
   panel.addEventListener('click',e=>{if(busy&&e.target===panel)e.stopImmediatePropagation()},true);
   button.onclick=async()=>{
@@ -2162,7 +2185,7 @@ render();
     function beforeChange(){
       if(english.hasAttribute('aria-busy')){clearPending();textResult('Your translation','wait')}
     }
-    dialog('weights-panel','Model weights · v9',
+    dialog('weights-panel','Model weights · v10',
       '<section class="wbody"><div class="wactive"><i>'+disk+'</i><div><div class="wkicker">Active · '+(Weights.disk?'This laptop':'This browser')+
       '</div><strong id="wname">Checking…</strong><small id="wmeta"></small></div></div>'+
       '<div id="wcontrols"></div><div id="wwork" hidden><div class="wrow"><span id="wstage"></span><span id="wpercent"></span></div><progress max="100"></progress></div>'+
@@ -2192,7 +2215,7 @@ render();
       }finally{
         busy=false;close.disabled=false;controls.inert=false;controls.classList.remove('working');work.hidden=true;if(!english.hasAttribute('aria-busy'))idle();
         if(!note.hidden){
-          q('#wpassword')?.focus();
+          q('#wpassword')?.focus({preventScroll:true});
           note.scrollIntoView({block:'nearest'});
         }
       }
@@ -2270,7 +2293,10 @@ render();
       if(q('.wreset'))q('.wreset').onclick=()=>form(true);
       if(q('#wback'))q('#wback').onclick=()=>form();
       const pass=q('#wpassword');
-      pass.oninput=()=>{note.hidden=true;pass.removeAttribute('aria-invalid')};
+      // Typing normally has no JS work. Clear a previous error only once.
+      pass.spellcheck=false;
+      pass.autocapitalize='none';
+      pass.focus({preventScroll:true});
       q('form').onsubmit=e=>{
         e.preventDefault();
         run('Checking password',async()=>{
@@ -2280,6 +2306,11 @@ render();
             await check;
           }catch(error){
             pass.setAttribute('aria-invalid','true');
+            pass.oninput=()=>{
+              pass.oninput=null;
+              pass.removeAttribute('aria-invalid');
+              note.hidden=true;
+            };
             throw error;
           }
           if(!panel.open||!controls.isConnected){relock();return}
@@ -2291,8 +2322,30 @@ render();
         });
       };
     }
-    panel.addEventListener('close',()=>{relock();controls.replaceChildren()},{once:true});
-    await run('Reading model details',async()=>{display(await Weights.status());form()});
+    function closed(){
+      // A queued close event can belong to a previous dialog on a fast switch.
+      if(panel.open&&controls.isConnected)return;
+      panel.removeEventListener('close',closed);
+      relock();
+      controls.replaceChildren();
+    }
+    panel.addEventListener('close',closed);
+    // Render known details synchronously. Never cache a password or an approval.
+    if(latest){display(latest);form()}
+    try{
+      const next=await refresh();
+      if(!panel.open||!controls.isConnected||busy)return;
+      const changed=!info||info.id!==next.id||info.locked!==next.locked||
+        info.needsMigration!==next.needsMigration;
+      const changedLabel=changed||info.name!==next.name||info.project!==next.project;
+      if(changedLabel)display(next);
+      if(changed)form();
+    }catch(error){
+      if(!panel.open||!controls.isConnected||busy)return;
+      note.textContent=error.message||'Could not refresh model details. Reopen Weights.';
+      note.className='wmessage werror';
+      note.hidden=false;
+    }
   };
 })();
 

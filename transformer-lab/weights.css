@@ -2,7 +2,7 @@
 #weights{color:#154eb9;background:#eff5ff;border-color:#c6dafd;position:relative}
 #weights:hover{background:#e2eeff;border-color:#a7c4f7}
 #weights.custom-model::after{content:"";position:absolute;right:-3px;top:-3px;border-radius:50%;background:#02947d;width:10px;height:10px;border:2px solid #fff}
-dialog.weights-panel{width:min(458px,calc(100vw - 24px))}
+dialog.weights-panel{contain:layout paint;isolation:isolate;transform:translateZ(0);width:min(458px,calc(100vw - 24px))}
 .weights-panel .sheet{overflow:auto;overscroll-behavior:contain}
 .weights-panel .dialog-head{padding:21px 24px 14px}
 .wbody{padding:0 24px 24px;min-width:0;font-size:1rem;color:var(--muted);line-height:1.55}
@@ -19,7 +19,7 @@ dialog.weights-panel{width:min(458px,calc(100vw - 24px))}
 #wcontrols.working{opacity:.54}
 .wbody .button{height:43px;width:100%}
 .wlabel{margin-bottom:-6px;color:#25395d;font-size:.9rem;font-weight:700}
-#wpassword{background:white;border:1px solid #cdd9eb;padding:11px 13px;color:var(--ink);border-radius:10px;min-height:44px;font-size:1rem}
+#wpassword{min-width:0;contain:paint;transform:translateZ(0);background:white;border:1px solid #cdd9eb;padding:11px 13px;color:var(--ink);border-radius:10px;min-height:44px;font-size:1rem}
 #wconfirm:focus,#wpassword:focus,.wpick:focus-within{border-color:#4586ee;box-shadow:0 0 0 3px #1c6ee314}
 #wpassword[aria-invalid=true]{border-color:#cf344d}
 .wpick{display:flex;gap:9px;justify-content:center;align-items:center;position:relative;overflow:hidden;background:#f6faff;color:#2054ad;border:1.5px dashed #a1bfe8;border-radius:12px;cursor:pointer;padding:16px 12px;font-weight:700;font-size:.88rem}
@@ -55,3 +55,6 @@ dialog.weights-panel{width:min(458px,calc(100vw - 24px))}
 }
 @media(max-width:320px){.brand img{display:none}}
 .whint{font-size:.86rem;text-align:center;line-height:1.45}
+
+.weights-panel .button,.weights-panel .icon{transition:none}
+.weights-panel .button:active:not(:disabled){filter:brightness(.95)}

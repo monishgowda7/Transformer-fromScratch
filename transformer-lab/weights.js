@@ -59,6 +59,8 @@ const Weights=(()=>{
     const entry=await local('info');
     return {id:entry?.id||'',name:entry?.name||'',checksum:entry?.checksum||'',locked:!!owner(entry)};
   }
+  // UI metadata never supplies bytes, authorization or a verified checksum.
+  const summary=()=>disk?request('summary'):status();
   function cancel(){
     const old=approval;
     approval=null;
@@ -68,9 +70,7 @@ const Weights=(()=>{
     cancel();
     if(!password)fail('Enter the owner password.');
     if(!['install','reset'].includes(action))fail('Choose a weight action.');
-    const info=await status();
-    if(!info.locked)fail('Owner password is not configured. Weight changes are locked.');
-    if(info.id!==expected)fail('Model changed. Reopen Weights.');
+    // The launcher checks the current owner, action and model ID on each unlock.
     if(disk){
       const result=await request('unlock',JSON.stringify({password,expected,action}));
       if(!result?.token)fail('Could not verify the owner. Reopen Weights.');
@@ -124,5 +124,5 @@ const Weights=(()=>{
     if(!blob)fail('Weights are missing. Reapply your .pth in Weights.');
     return {blob,checksum};
   }
-  return {status,authorize,cancel,save,source,disk};
+  return {status,summary,authorize,cancel,save,source,disk};
 })();

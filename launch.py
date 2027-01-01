@@ -192,7 +192,23 @@ class Store:
         except OSError:
             return ''
 
+    def summary(self) -> Record:
+        """Display metadata only. Never read or hash the original model for a dialog."""
+        saved = self.read()
+        info = public(saved)
+        info.pop('checksum', None)
+        info['needsMigration'] = saved['needsMigration']
+        info['project'] = False
+        if not info['name']:
+            try:
+                meta = self.original.lstat()
+                info['project'] = stat.S_ISREG(meta.st_mode) and meta.st_size == SIZE
+            except OSError:
+                pass
+        return info
+
     def status(self):
+        # Translation still checks the full digest before using any project data.
         saved = self.read()
         info = public(saved)
         info['needsMigration'] = saved['needsMigration']
@@ -329,6 +345,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.command == 'POST' and self.headers.get('Origin') != 'http://' + host):
             return self.reply({'error': 'Local requests only.'}, 403)
         store = server.store
+        if self.command == 'GET' and action == 'summary':
+            return self.reply(store.summary())
         if self.command == 'GET' and action == 'status':
             return self.reply(store.status())
         if self.command == 'GET' and (action == 'original' or action.startswith('data/')):
@@ -412,7 +430,7 @@ if __name__ == '__main__' and sys.argv[1:] == ['--setup-owner']:
 elif __name__ == '__main__':
     with create() as app:
         url = 'http://' + app.authority + app.prefix
-        print('Transformer Lab 9 is running locally. Keep this window open.')
+        print('Transformer Lab 10 is running locally. Keep this window open.')
         print('If the browser does not open, use', url)
         threading.Timer(0.25, lambda: webbrowser.open(url)).start()
         try:

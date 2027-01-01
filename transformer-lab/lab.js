@@ -316,8 +316,22 @@ async function translate(word,file){
   drawLines();if(!paused)Cylinder.activate();
   let partial='',paint=0;
   let lastProgress=-1;
+  let deferred=null;
+  function flush(){
+    if(panel.open||!deferred)return;
+    const message=deferred;
+    deferred=null;
+    update(message);
+  }
+  panel.addEventListener('close',flush);
   function update(m){
     if(request!==generation)return;
+    // Keep the model running without painting tokens beneath the password field.
+    if(panel.open&&panel.classList.contains('weights-panel')&&m.type!=='ready'){
+      deferred=m;
+      return;
+    }
+    deferred=null;
     if(m.percent!=null){
       const now=performance.now();
       if(lastProgress>=0&&now-lastProgress<90&&m.percent!==100)return;
@@ -349,6 +363,7 @@ async function translate(word,file){
     textResult(e.message||'Could not translate. Please retry.','missing');
     setStatus('Model help');
   }finally{
+    panel.removeEventListener('close',flush);
     if(paint)cancelAnimationFrame(paint);
     if(request===generation){
       world.classList.remove('busy');meter.hidden=true;$('#translate').disabled=false;
