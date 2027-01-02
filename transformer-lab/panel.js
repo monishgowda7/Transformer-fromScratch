@@ -4,8 +4,13 @@
   const upload=svg('<path d="M12 15V3M7.5 7.5 12 3l4.5 4.5M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>');
   const disk=svg('<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/>');
   const lock=svg('<rect x="5" y="10.5" width="14" height="10.5" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2"/>');
+  // The portable page embeds runtime data in large scripts. Once loaded,
+  // keep it out of the live document inspected by browser form helpers.
+  if(document.currentScript?.hasAttribute('data-lab-bundle')){
+    document.querySelectorAll('script[data-lab-bundle]').forEach(node=>node.remove());
+  }
   button.innerHTML=upload+'<span>Weights</span>';
-  let busy=false,latest=null,reading=null;
+  let latest=null,reading=null;
   function refresh(){
     if(!reading)reading=Weights.summary().finally(()=>{reading=null});
     return reading;
@@ -16,19 +21,24 @@
     button.title='Active weights · '+(info.name||'Best_translation_weights.pth');
   }
   refresh().then(badge).catch(()=>{button.title='Open model weights'});
-  panel.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
-  panel.addEventListener('click',e=>{if(busy&&e.target===panel)e.stopImmediatePropagation()},true);
   button.onclick=async()=>{
-    if(busy)return;
+    if(panel.open)return;
+    let busy=false;
+    const session=new AbortController();
+    const {signal}=session;
     // Browsing model details must never stop a translation.
     function beforeChange(){
       if(english.hasAttribute('aria-busy')){clearPending();textResult('Your translation','wait')}
     }
-    dialog('weights-panel','Model weights · v10',
+    dialog('weights-panel','Model weights · v11',
       '<section class="wbody"><div class="wactive"><i>'+disk+'</i><div><div class="wkicker">Active · '+(Weights.disk?'This laptop':'This browser')+
       '</div><strong id="wname">Checking…</strong><small id="wmeta"></small></div></div>'+
       '<div id="wcontrols"></div><div id="wwork" hidden><div class="wrow"><span id="wstage"></span><span id="wpercent"></span></div><progress max="100"></progress></div>'+
       '<p class="wmessage" role="status" aria-live="polite" hidden></p></section>');
+    panel.addEventListener('cancel',e=>{if(busy)e.preventDefault()},{capture:true,signal});
+    panel.addEventListener('click',e=>{
+      if(busy&&e.target===panel)e.stopImmediatePropagation();
+    },{capture:true,signal});
     const body=$('.wbody',panel),q=selector=>$(selector,body);
     const controls=q('#wcontrols'),close=$('.close',panel),work=q('#wwork'),note=q('.wmessage');
     let info;
@@ -71,7 +81,7 @@
         (reset?'':'<div class="wsample"><small>La vie est belle.</small><p class="wtranslation"></p></div>')+
         '<button type="button" class="button primary wfinish">Done</button>';
       if(output)q('.wtranslation').textContent=output;
-      q('.wfinish').onclick=()=>panel.close();
+      q('.wfinish').onclick=closePanel;
     }
     function chooseFile(){
       controls.innerHTML='<p class="wsuccess">Owner verified for one upload.</p>'+
@@ -161,26 +171,25 @@
         });
       };
     }
-    function closed(){
-      // A queued close event can belong to a previous dialog on a fast switch.
-      if(panel.open&&controls.isConnected)return;
-      panel.removeEventListener('close',closed);
+    releasePanel=()=>{
+      session.abort();
+      const pass=q('#wpassword'),file=q('#wfile');
+      if(pass)pass.value='';
+      if(file)file.value='';
       relock();
-      controls.replaceChildren();
-    }
-    panel.addEventListener('close',closed);
+    };
     // Render known details synchronously. Never cache a password or an approval.
     if(latest){display(latest);form()}
     try{
       const next=await refresh();
-      if(!panel.open||!controls.isConnected||busy)return;
+      if(signal.aborted||busy)return;
       const changed=!info||info.id!==next.id||info.locked!==next.locked||
         info.needsMigration!==next.needsMigration;
       const changedLabel=changed||info.name!==next.name||info.project!==next.project;
       if(changedLabel)display(next);
       if(changed)form();
     }catch(error){
-      if(!panel.open||!controls.isConnected||busy)return;
+      if(signal.aborted||busy)return;
       note.textContent=error.message||'Could not refresh model details. Reopen Weights.';
       note.className='wmessage werror';
       note.hidden=false;

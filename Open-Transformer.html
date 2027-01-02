@@ -495,7 +495,7 @@ body:not(.deep){overflow-y:auto}
 #weights{color:#154eb9;background:#eff5ff;border-color:#c6dafd;position:relative}
 #weights:hover{background:#e2eeff;border-color:#a7c4f7}
 #weights.custom-model::after{content:"";position:absolute;right:-3px;top:-3px;border-radius:50%;background:#02947d;width:10px;height:10px;border:2px solid #fff}
-dialog.weights-panel{contain:layout paint;isolation:isolate;transform:translateZ(0);width:min(458px,calc(100vw - 24px))}
+dialog.weights-panel{contain:layout paint;width:min(458px,calc(100vw - 24px))}
 .weights-panel .sheet{overflow:auto;overscroll-behavior:contain}
 .weights-panel .dialog-head{padding:21px 24px 14px}
 .wbody{padding:0 24px 24px;min-width:0;font-size:1rem;color:var(--muted);line-height:1.55}
@@ -512,7 +512,7 @@ dialog.weights-panel{contain:layout paint;isolation:isolate;transform:translateZ
 #wcontrols.working{opacity:.54}
 .wbody .button{height:43px;width:100%}
 .wlabel{margin-bottom:-6px;color:#25395d;font-size:.9rem;font-weight:700}
-#wpassword{min-width:0;contain:paint;transform:translateZ(0);background:white;border:1px solid #cdd9eb;padding:11px 13px;color:var(--ink);border-radius:10px;min-height:44px;font-size:1rem}
+#wpassword{min-width:0;background:white;border:1px solid #cdd9eb;padding:11px 13px;color:var(--ink);border-radius:10px;min-height:44px;font-size:1rem}
 #wconfirm:focus,#wpassword:focus,.wpick:focus-within{border-color:#4586ee;box-shadow:0 0 0 3px #1c6ee314}
 #wpassword[aria-invalid=true]{border-color:#cf344d}
 .wpick{display:flex;gap:9px;justify-content:center;align-items:center;position:relative;overflow:hidden;background:#f6faff;color:#2054ad;border:1.5px dashed #a1bfe8;border-radius:12px;cursor:pointer;padding:16px 12px;font-weight:700;font-size:.88rem}
@@ -625,7 +625,7 @@ dialog.weights-panel{contain:layout paint;isolation:isolate;transform:translateZ
   <div id="toast" role="status"></div>
   <dialog id="panel" aria-label="Details"></dialog>
 <noscript>Open this file in Chrome or Edge with JavaScript enabled.</noscript>
-<script>
+<script data-lab-bundle>
 // Generated from monishgowda7/Transformer-fromScratch @ 587d5d5bc7ef4adb8b6dde7ab2921d8b56df037a
 // The code viewer displays notebook source only. It does not execute Python.
 const reference=(()=>{
@@ -642,7 +642,7 @@ const reference=(()=>{
 })();
 
 </script>
-<script>
+<script data-lab-bundle>
 // Sample French inputs only. Every translation is produced by the model.
 const prompts=[
   'La vie est belle.', 'Je suis ici.', 'Je suis heureux.', 'Bonjour',
@@ -653,7 +653,7 @@ const prompts=[
 ];
 
 </script>
-<script>
+<script data-lab-bundle>
 // Data-only reader for ZIP files written by torch.save(model.state_dict(), path).
 // Decode a limited set of metadata records. Never import Python or invoke pickle globals.
 const Checkpoint=(()=>{
@@ -808,7 +808,7 @@ const Checkpoint=(()=>{
 })();
 
 </script>
-<script>
+<script data-lab-bundle>
 'use strict';
 // Start.bat can supply a local disk store. A standalone HTML file uses IndexedDB.
 const Weights=(()=>{
@@ -939,7 +939,7 @@ const Weights=(()=>{
 })();
 
 </script>
-<script>
+<script data-lab-bundle>
 'use strict';
 // Load the graph and run every decoding step in one dedicated worker.
 // Storage, owner checks, and the final commit stay in the launcher/UI.
@@ -1252,7 +1252,7 @@ async function init(file,provided){
 })();
 
 </script>
-<script>
+<script data-lab-bundle>
 /*
  * The three assemblies in the diagram are rendered from the same 3D camera.
  * Coordinates below are in hundredths of a model unit. The live ring lights,
@@ -1551,7 +1551,7 @@ async function init(file,provided){
 })();
 
 </script>
-<script>
+<script data-lab-bundle>
 'use strict';
 const $ = (s, root=document)=>root.querySelector(s);
 const $$ = (s, root=document)=>Array.from(root.querySelectorAll(s));
@@ -1673,7 +1673,7 @@ function render(){
   const fromCylinder=!!opening;
   opening=null;
   svg.getAnimations().forEach(animation=>animation.cancel());
-  if(panel.open)panel.close();
+  if(panel.open)closePanel();
   const previous=view;
   const next=location.hash.slice(1);
   view=Object.hasOwn(parent,next)?next:'overview';
@@ -1934,7 +1934,7 @@ $('#shuffle').onclick=()=>{
 $('#weight-picker').onchange=e=>{
   const file=e.target.files[0];e.target.value='';
   if(!file)return;
-  if(panel.open)panel.close();
+  if(panel.open)closePanel();
   translate(french.value.trim()||prompts[0],file);
 };
 idle();
@@ -2021,13 +2021,35 @@ function diagramLines(){
   }
   return markup;
 }
+// Native close events are queued. Release the current panel before another
+// toolbar action can reuse the same dialog, even in the same frame.
+let releasePanel=null;
+function releaseContents(){
+  const release=releasePanel;
+  releasePanel=null;
+  if(release)release();
+  panel.replaceChildren();
+  panel.className='';
+  panel.setAttribute('aria-label','Details');
+}
+function closePanel(){
+  if(!panel.open)return;
+  panel.close();
+  releaseContents();
+}
+panel.addEventListener('cancel',e=>{
+  if(e.defaultPrevented)return;
+  e.preventDefault();
+  closePanel();
+});
 function dialog(kind,heading,body){
+  if(releasePanel)releaseContents();
   panel.className=kind;
   panel.setAttribute('aria-label',heading);
   panel.innerHTML=`<div class="sheet">
     <div class="dialog-head"><h2>${heading}</h2><button class="icon close" aria-label="Close" autofocus>${icon('close')}</button></div>
     ${body}</div>`;
-  $('.close',panel).onclick=()=>panel.close();
+  $('.close',panel).onclick=()=>closePanel();
   if(!panel.open)panel.showModal();
   panel.scrollTop=0;
 }
@@ -2037,10 +2059,14 @@ panel.addEventListener('click',e=>{
   const rect=panel.getBoundingClientRect();
   const hit=r=>e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;
   const target=!hit(rect)&&$$('.top-actions button').find(b=>hit(b.getBoundingClientRect()));
-  panel.close();
+  closePanel();
   if(target)target.click();
 });
-panel.addEventListener('close',()=>{$$('.inspecting').forEach(el=>el.classList.remove('inspecting'))});
+panel.addEventListener('close',()=>{
+  if(panel.open)return;
+  if(panel.firstChild)releaseContents();
+  $$('.inspecting').forEach(el=>el.classList.remove('inspecting'));
+});
 function highlight(code){
   const regex=/(#[^\n]*|"[^"\n]*"|\b(?:def|class|return|import|from|for|in|if|is|not|assert|break|None|True|False|and|or)\b|\bself\b|\b[A-Z][\w]*\b|\b\d+(?:\.\d+)?\b|\b\w+(?=\())/g;
   return code.split('\n').map(row=>{
@@ -2132,7 +2158,7 @@ function showExamples(){
   for(const sentence of prompts){
     const b=document.createElement('button');b.lang='fr';b.textContent=sentence;
     b.onclick=()=>{
-      panel.close();
+      closePanel();
       if(view==='encoder'||view==='decoder')location.hash='transformer';
       translate(sentence);
     };
@@ -2158,15 +2184,20 @@ setMotion(paused);
 render();
 
 </script>
-<script>
+<script data-lab-bundle>
 (()=>{
   const button=$('#weights');
   const svg=path=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';
   const upload=svg('<path d="M12 15V3M7.5 7.5 12 3l4.5 4.5M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>');
   const disk=svg('<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/>');
   const lock=svg('<rect x="5" y="10.5" width="14" height="10.5" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2"/>');
+  // The portable page embeds runtime data in large scripts. Once loaded,
+  // keep it out of the live document inspected by browser form helpers.
+  if(document.currentScript?.hasAttribute('data-lab-bundle')){
+    document.querySelectorAll('script[data-lab-bundle]').forEach(node=>node.remove());
+  }
   button.innerHTML=upload+'<span>Weights</span>';
-  let busy=false,latest=null,reading=null;
+  let latest=null,reading=null;
   function refresh(){
     if(!reading)reading=Weights.summary().finally(()=>{reading=null});
     return reading;
@@ -2177,19 +2208,24 @@ render();
     button.title='Active weights · '+(info.name||'Best_translation_weights.pth');
   }
   refresh().then(badge).catch(()=>{button.title='Open model weights'});
-  panel.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
-  panel.addEventListener('click',e=>{if(busy&&e.target===panel)e.stopImmediatePropagation()},true);
   button.onclick=async()=>{
-    if(busy)return;
+    if(panel.open)return;
+    let busy=false;
+    const session=new AbortController();
+    const {signal}=session;
     // Browsing model details must never stop a translation.
     function beforeChange(){
       if(english.hasAttribute('aria-busy')){clearPending();textResult('Your translation','wait')}
     }
-    dialog('weights-panel','Model weights · v10',
+    dialog('weights-panel','Model weights · v11',
       '<section class="wbody"><div class="wactive"><i>'+disk+'</i><div><div class="wkicker">Active · '+(Weights.disk?'This laptop':'This browser')+
       '</div><strong id="wname">Checking…</strong><small id="wmeta"></small></div></div>'+
       '<div id="wcontrols"></div><div id="wwork" hidden><div class="wrow"><span id="wstage"></span><span id="wpercent"></span></div><progress max="100"></progress></div>'+
       '<p class="wmessage" role="status" aria-live="polite" hidden></p></section>');
+    panel.addEventListener('cancel',e=>{if(busy)e.preventDefault()},{capture:true,signal});
+    panel.addEventListener('click',e=>{
+      if(busy&&e.target===panel)e.stopImmediatePropagation();
+    },{capture:true,signal});
     const body=$('.wbody',panel),q=selector=>$(selector,body);
     const controls=q('#wcontrols'),close=$('.close',panel),work=q('#wwork'),note=q('.wmessage');
     let info;
@@ -2232,7 +2268,7 @@ render();
         (reset?'':'<div class="wsample"><small>La vie est belle.</small><p class="wtranslation"></p></div>')+
         '<button type="button" class="button primary wfinish">Done</button>';
       if(output)q('.wtranslation').textContent=output;
-      q('.wfinish').onclick=()=>panel.close();
+      q('.wfinish').onclick=closePanel;
     }
     function chooseFile(){
       controls.innerHTML='<p class="wsuccess">Owner verified for one upload.</p>'+
@@ -2322,26 +2358,25 @@ render();
         });
       };
     }
-    function closed(){
-      // A queued close event can belong to a previous dialog on a fast switch.
-      if(panel.open&&controls.isConnected)return;
-      panel.removeEventListener('close',closed);
+    releasePanel=()=>{
+      session.abort();
+      const pass=q('#wpassword'),file=q('#wfile');
+      if(pass)pass.value='';
+      if(file)file.value='';
       relock();
-      controls.replaceChildren();
-    }
-    panel.addEventListener('close',closed);
+    };
     // Render known details synchronously. Never cache a password or an approval.
     if(latest){display(latest);form()}
     try{
       const next=await refresh();
-      if(!panel.open||!controls.isConnected||busy)return;
+      if(signal.aborted||busy)return;
       const changed=!info||info.id!==next.id||info.locked!==next.locked||
         info.needsMigration!==next.needsMigration;
       const changedLabel=changed||info.name!==next.name||info.project!==next.project;
       if(changedLabel)display(next);
       if(changed)form();
     }catch(error){
-      if(!panel.open||!controls.isConnected||busy)return;
+      if(signal.aborted||busy)return;
       note.textContent=error.message||'Could not refresh model details. Reopen Weights.';
       note.className='wmessage werror';
       note.hidden=false;

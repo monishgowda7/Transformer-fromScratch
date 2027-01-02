@@ -119,7 +119,7 @@ function render(){
   const fromCylinder=!!opening;
   opening=null;
   svg.getAnimations().forEach(animation=>animation.cancel());
-  if(panel.open)panel.close();
+  if(panel.open)closePanel();
   const previous=view;
   const next=location.hash.slice(1);
   view=Object.hasOwn(parent,next)?next:'overview';
@@ -380,7 +380,7 @@ $('#shuffle').onclick=()=>{
 $('#weight-picker').onchange=e=>{
   const file=e.target.files[0];e.target.value='';
   if(!file)return;
-  if(panel.open)panel.close();
+  if(panel.open)closePanel();
   translate(french.value.trim()||prompts[0],file);
 };
 idle();
@@ -467,13 +467,35 @@ function diagramLines(){
   }
   return markup;
 }
+// Native close events are queued. Release the current panel before another
+// toolbar action can reuse the same dialog, even in the same frame.
+let releasePanel=null;
+function releaseContents(){
+  const release=releasePanel;
+  releasePanel=null;
+  if(release)release();
+  panel.replaceChildren();
+  panel.className='';
+  panel.setAttribute('aria-label','Details');
+}
+function closePanel(){
+  if(!panel.open)return;
+  panel.close();
+  releaseContents();
+}
+panel.addEventListener('cancel',e=>{
+  if(e.defaultPrevented)return;
+  e.preventDefault();
+  closePanel();
+});
 function dialog(kind,heading,body){
+  if(releasePanel)releaseContents();
   panel.className=kind;
   panel.setAttribute('aria-label',heading);
   panel.innerHTML=`<div class="sheet">
     <div class="dialog-head"><h2>${heading}</h2><button class="icon close" aria-label="Close" autofocus>${icon('close')}</button></div>
     ${body}</div>`;
-  $('.close',panel).onclick=()=>panel.close();
+  $('.close',panel).onclick=()=>closePanel();
   if(!panel.open)panel.showModal();
   panel.scrollTop=0;
 }
@@ -483,10 +505,14 @@ panel.addEventListener('click',e=>{
   const rect=panel.getBoundingClientRect();
   const hit=r=>e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;
   const target=!hit(rect)&&$$('.top-actions button').find(b=>hit(b.getBoundingClientRect()));
-  panel.close();
+  closePanel();
   if(target)target.click();
 });
-panel.addEventListener('close',()=>{$$('.inspecting').forEach(el=>el.classList.remove('inspecting'))});
+panel.addEventListener('close',()=>{
+  if(panel.open)return;
+  if(panel.firstChild)releaseContents();
+  $$('.inspecting').forEach(el=>el.classList.remove('inspecting'));
+});
 function highlight(code){
   const regex=/(#[^\n]*|"[^"\n]*"|\b(?:def|class|return|import|from|for|in|if|is|not|assert|break|None|True|False|and|or)\b|\bself\b|\b[A-Z][\w]*\b|\b\d+(?:\.\d+)?\b|\b\w+(?=\())/g;
   return code.split('\n').map(row=>{
@@ -578,7 +604,7 @@ function showExamples(){
   for(const sentence of prompts){
     const b=document.createElement('button');b.lang='fr';b.textContent=sentence;
     b.onclick=()=>{
-      panel.close();
+      closePanel();
       if(view==='encoder'||view==='decoder')location.hash='transformer';
       translate(sentence);
     };
