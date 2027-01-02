@@ -508,8 +508,9 @@ dialog.weights-panel{contain:layout paint;width:min(458px,calc(100vw - 24px))}
 #wname{color:var(--ink);display:block;font-size:.93rem;letter-spacing:-.018em;overflow-wrap:anywhere}
 #wmeta,.wsample small{display:block;font-size:.8rem}
 .wform,#wcontrols{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
-#wcontrols:not(:empty){margin-top:17px}
-#wcontrols.working{opacity:.54}
+.wslot{display:grid;grid-template-columns:minmax(0,1fr);margin-top:17px;min-height:13rem}
+#wcontrols,#wwork{grid-area:1/1;align-content:center}
+#wcontrols.working{visibility:hidden}
 .wbody .button{height:43px;width:100%}
 .wlabel{margin-bottom:-6px;color:#25395d;font-size:.9rem;font-weight:700}
 #wpassword{min-width:0;background:white;border:1px solid #cdd9eb;padding:11px 13px;color:var(--ink);border-radius:10px;min-height:44px;font-size:1rem}
@@ -518,7 +519,7 @@ dialog.weights-panel{contain:layout paint;width:min(458px,calc(100vw - 24px))}
 .wpick{display:flex;gap:9px;justify-content:center;align-items:center;position:relative;overflow:hidden;background:#f6faff;color:#2054ad;border:1.5px dashed #a1bfe8;border-radius:12px;cursor:pointer;padding:16px 12px;font-weight:700;font-size:.88rem}
 .wpick:hover{background:#eff5ff}
 .wpick svg{width:20px;height:20px}
-.wpick span{overflow-wrap:anywhere}
+.wpick span,#wfilename{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
 .wpick input{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;opacity:0}
 .wbody .wreset{width:fit-content;justify-self:center;padding:6px 4px;color:#4d6083;font-size:.86rem}
 .wbody .wreset:hover{text-decoration:underline}
@@ -526,9 +527,13 @@ dialog.weights-panel{contain:layout paint;width:min(458px,calc(100vw - 24px))}
 .wsample strong,.wsuccess{color:#007965}
 .wsample .wfilename{font-size:.84rem;margin:2px 0 12px;padding-bottom:12px;border-bottom:1px solid #d5e9e4}
 .wsample .wtranslation{color:var(--ink);font-size:1.16rem;font-weight:700;line-height:1.32;margin-top:4px}
-#wwork{margin-top:15px}
-.wrow{display:flex;justify-content:space-between;align-items:center;color:#2355ac;font-size:.87rem}
-#wwork progress{accent-color:var(--blue);width:100%;height:9px;display:block;margin-top:7px}
+#wwork{display:grid;grid-template-columns:minmax(0,1fr);text-align:center;gap:5px;padding:0 12px}
+#wwork strong{color:var(--ink);font-size:1.08rem}
+#wfilename{font-size:.86rem}
+.wtrack{height:6px;border-radius:6px;background:#e2edff;margin:16px 0 0;overflow:hidden}
+.wtrack::before{content:"";display:block;height:100%;width:42%;border-radius:inherit;background:linear-gradient(90deg,#2f8dff,#574adb);animation:weight-sweep 1.25s ease-in-out infinite alternate}
+@keyframes weight-sweep{from{transform:translateX(0)}to{transform:translateX(138%)}}
+@media(prefers-reduced-motion:reduce){.wtrack::before{animation:none;width:100%}}
 .wbody .wmessage{margin-top:13px;border-radius:10px;background:#ecf5ff;color:#20549e;font-size:.87rem;padding:11px 13px}
 .wbody .werror{background:#fff1f2;color:#a2213a}
 @media(max-width:1060px){
@@ -656,14 +661,23 @@ const prompts=[
 <script data-lab-bundle>
 // Data-only reader for ZIP files written by torch.save(model.state_dict(), path).
 // Decode a limited set of metadata records. Never import Python or invoke pickle globals.
-const Checkpoint=(()=>{
+function checkpointReader(){
   const layout={"src_embedding.weight":[52160,[16000,512]],"tgt_embedding.weight":[32820288,[16000,512]],"positional_encoding.pe":[65588416,[1,5000,512]],"encoder.layers.0.head_attention.wight_q.weight":[75828544,[512,512]],"encoder.layers.0.head_attention.wight_q.bias":[76877248,[512]],"encoder.layers.0.head_attention.wight_k.weight":[76879424,[512,512]],"encoder.layers.0.head_attention.wight_k.bias":[77928128,[512]],"encoder.layers.0.head_attention.wight_V.weight":[77930304,[512,512]],"encoder.layers.0.head_attention.wight_V.bias":[78979008,[512]],"encoder.layers.0.head_attention.wight_output.weight":[78981184,[512,512]],"encoder.layers.0.head_attention.wight_output.bias":[80029888,[512]],"encoder.layers.0.norm1.norm.weight":[80032064,[512]],"encoder.layers.0.norm1.norm.bias":[80034240,[512]],"encoder.layers.0.feed_forward.network.0.weight":[80036416,[2048,512]],"encoder.layers.0.feed_forward.network.0.bias":[84230848,[2048]],"encoder.layers.0.feed_forward.network.2.weight":[84239168,[512,2048]],"encoder.layers.0.feed_forward.network.2.bias":[88433600,[512]],"encoder.layers.0.norm2.norm.weight":[88435776,[512]],"encoder.layers.0.norm2.norm.bias":[88437952,[512]],"encoder.layers.1.head_attention.wight_q.weight":[88440128,[512,512]],"encoder.layers.1.head_attention.wight_q.bias":[89488832,[512]],"encoder.layers.1.head_attention.wight_k.weight":[89491008,[512,512]],"encoder.layers.1.head_attention.wight_k.bias":[90539712,[512]],"encoder.layers.1.head_attention.wight_V.weight":[90541888,[512,512]],"encoder.layers.1.head_attention.wight_V.bias":[91590592,[512]],"encoder.layers.1.head_attention.wight_output.weight":[91592768,[512,512]],"encoder.layers.1.head_attention.wight_output.bias":[92641472,[512]],"encoder.layers.1.norm1.norm.weight":[92643648,[512]],"encoder.layers.1.norm1.norm.bias":[92645824,[512]],"encoder.layers.1.feed_forward.network.0.weight":[92648000,[2048,512]],"encoder.layers.1.feed_forward.network.0.bias":[96842432,[2048]],"encoder.layers.1.feed_forward.network.2.weight":[96850752,[512,2048]],"encoder.layers.1.feed_forward.network.2.bias":[101045184,[512]],"encoder.layers.1.norm2.norm.weight":[101047360,[512]],"encoder.layers.1.norm2.norm.bias":[101049536,[512]],"encoder.layers.2.head_attention.wight_q.weight":[101051712,[512,512]],"encoder.layers.2.head_attention.wight_q.bias":[102100416,[512]],"encoder.layers.2.head_attention.wight_k.weight":[102102592,[512,512]],"encoder.layers.2.head_attention.wight_k.bias":[103151296,[512]],"encoder.layers.2.head_attention.wight_V.weight":[103153472,[512,512]],"encoder.layers.2.head_attention.wight_V.bias":[104202176,[512]],"encoder.layers.2.head_attention.wight_output.weight":[104204352,[512,512]],"encoder.layers.2.head_attention.wight_output.bias":[105253056,[512]],"encoder.layers.2.norm1.norm.weight":[105255232,[512]],"encoder.layers.2.norm1.norm.bias":[105257408,[512]],"encoder.layers.2.feed_forward.network.0.weight":[105259584,[2048,512]],"encoder.layers.2.feed_forward.network.0.bias":[109454016,[2048]],"encoder.layers.2.feed_forward.network.2.weight":[109462336,[512,2048]],"encoder.layers.2.feed_forward.network.2.bias":[113656768,[512]],"encoder.layers.2.norm2.norm.weight":[113658944,[512]],"encoder.layers.2.norm2.norm.bias":[113661120,[512]],"encoder.layers.3.head_attention.wight_q.weight":[113663296,[512,512]],"encoder.layers.3.head_attention.wight_q.bias":[114712000,[512]],"encoder.layers.3.head_attention.wight_k.weight":[114714176,[512,512]],"encoder.layers.3.head_attention.wight_k.bias":[115762880,[512]],"encoder.layers.3.head_attention.wight_V.weight":[115765056,[512,512]],"encoder.layers.3.head_attention.wight_V.bias":[116813760,[512]],"encoder.layers.3.head_attention.wight_output.weight":[116815936,[512,512]],"encoder.layers.3.head_attention.wight_output.bias":[117864640,[512]],"encoder.layers.3.norm1.norm.weight":[117866816,[512]],"encoder.layers.3.norm1.norm.bias":[117868992,[512]],"encoder.layers.3.feed_forward.network.0.weight":[117871168,[2048,512]],"encoder.layers.3.feed_forward.network.0.bias":[122065600,[2048]],"encoder.layers.3.feed_forward.network.2.weight":[122073920,[512,2048]],"encoder.layers.3.feed_forward.network.2.bias":[126268352,[512]],"encoder.layers.3.norm2.norm.weight":[126270528,[512]],"encoder.layers.3.norm2.norm.bias":[126272704,[512]],"encoder.layers.4.head_attention.wight_q.weight":[126274880,[512,512]],"encoder.layers.4.head_attention.wight_q.bias":[127323584,[512]],"encoder.layers.4.head_attention.wight_k.weight":[127325760,[512,512]],"encoder.layers.4.head_attention.wight_k.bias":[128374464,[512]],"encoder.layers.4.head_attention.wight_V.weight":[128376640,[512,512]],"encoder.layers.4.head_attention.wight_V.bias":[129425344,[512]],"encoder.layers.4.head_attention.wight_output.weight":[129427520,[512,512]],"encoder.layers.4.head_attention.wight_output.bias":[130476224,[512]],"encoder.layers.4.norm1.norm.weight":[130478400,[512]],"encoder.layers.4.norm1.norm.bias":[130480576,[512]],"encoder.layers.4.feed_forward.network.0.weight":[130482752,[2048,512]],"encoder.layers.4.feed_forward.network.0.bias":[134677184,[2048]],"encoder.layers.4.feed_forward.network.2.weight":[134685504,[512,2048]],"encoder.layers.4.feed_forward.network.2.bias":[138879936,[512]],"encoder.layers.4.norm2.norm.weight":[138882112,[512]],"encoder.layers.4.norm2.norm.bias":[138884288,[512]],"encoder.layers.5.head_attention.wight_q.weight":[138886464,[512,512]],"encoder.layers.5.head_attention.wight_q.bias":[139935168,[512]],"encoder.layers.5.head_attention.wight_k.weight":[139937344,[512,512]],"encoder.layers.5.head_attention.wight_k.bias":[140986048,[512]],"encoder.layers.5.head_attention.wight_V.weight":[140988224,[512,512]],"encoder.layers.5.head_attention.wight_V.bias":[142036928,[512]],"encoder.layers.5.head_attention.wight_output.weight":[142039104,[512,512]],"encoder.layers.5.head_attention.wight_output.bias":[143087808,[512]],"encoder.layers.5.norm1.norm.weight":[143089984,[512]],"encoder.layers.5.norm1.norm.bias":[143092160,[512]],"encoder.layers.5.feed_forward.network.0.weight":[143094336,[2048,512]],"encoder.layers.5.feed_forward.network.0.bias":[147288768,[2048]],"encoder.layers.5.feed_forward.network.2.weight":[147297088,[512,2048]],"encoder.layers.5.feed_forward.network.2.bias":[151491520,[512]],"encoder.layers.5.norm2.norm.weight":[151493696,[512]],"encoder.layers.5.norm2.norm.bias":[151495872,[512]],"decoder.layers.0.masked_attention.attention.wight_q.weight":[151498048,[512,512]],"decoder.layers.0.masked_attention.attention.wight_q.bias":[152546752,[512]],"decoder.layers.0.masked_attention.attention.wight_k.weight":[152548928,[512,512]],"decoder.layers.0.masked_attention.attention.wight_k.bias":[153597632,[512]],"decoder.layers.0.masked_attention.attention.wight_V.weight":[153599808,[512,512]],"decoder.layers.0.masked_attention.attention.wight_V.bias":[154648512,[512]],"decoder.layers.0.masked_attention.attention.wight_output.weight":[154650688,[512,512]],"decoder.layers.0.masked_attention.attention.wight_output.bias":[155699392,[512]],"decoder.layers.0.add_norm1.norm.weight":[155701568,[512]],"decoder.layers.0.add_norm1.norm.bias":[155703744,[512]],"decoder.layers.0.cross_attention.attention.wight_q.weight":[155705920,[512,512]],"decoder.layers.0.cross_attention.attention.wight_q.bias":[156754624,[512]],"decoder.layers.0.cross_attention.attention.wight_k.weight":[156756800,[512,512]],"decoder.layers.0.cross_attention.attention.wight_k.bias":[157805504,[512]],"decoder.layers.0.cross_attention.attention.wight_V.weight":[157807680,[512,512]],"decoder.layers.0.cross_attention.attention.wight_V.bias":[158856384,[512]],"decoder.layers.0.cross_attention.attention.wight_output.weight":[158858560,[512,512]],"decoder.layers.0.cross_attention.attention.wight_output.bias":[159907264,[512]],"decoder.layers.0.add_norm2.norm.weight":[159909440,[512]],"decoder.layers.0.add_norm2.norm.bias":[159911616,[512]],"decoder.layers.0.ffn.network.0.weight":[159913792,[2048,512]],"decoder.layers.0.ffn.network.0.bias":[164108224,[2048]],"decoder.layers.0.ffn.network.2.weight":[164116544,[512,2048]],"decoder.layers.0.ffn.network.2.bias":[168310976,[512]],"decoder.layers.0.add_norm3.norm.weight":[168313152,[512]],"decoder.layers.0.add_norm3.norm.bias":[168315328,[512]],"decoder.layers.1.masked_attention.attention.wight_q.weight":[168317504,[512,512]],"decoder.layers.1.masked_attention.attention.wight_q.bias":[169366208,[512]],"decoder.layers.1.masked_attention.attention.wight_k.weight":[169368384,[512,512]],"decoder.layers.1.masked_attention.attention.wight_k.bias":[170417088,[512]],"decoder.layers.1.masked_attention.attention.wight_V.weight":[170419264,[512,512]],"decoder.layers.1.masked_attention.attention.wight_V.bias":[171467968,[512]],"decoder.layers.1.masked_attention.attention.wight_output.weight":[171470144,[512,512]],"decoder.layers.1.masked_attention.attention.wight_output.bias":[172518848,[512]],"decoder.layers.1.add_norm1.norm.weight":[172521024,[512]],"decoder.layers.1.add_norm1.norm.bias":[172523200,[512]],"decoder.layers.1.cross_attention.attention.wight_q.weight":[172525376,[512,512]],"decoder.layers.1.cross_attention.attention.wight_q.bias":[173574080,[512]],"decoder.layers.1.cross_attention.attention.wight_k.weight":[173576256,[512,512]],"decoder.layers.1.cross_attention.attention.wight_k.bias":[174624960,[512]],"decoder.layers.1.cross_attention.attention.wight_V.weight":[174627136,[512,512]],"decoder.layers.1.cross_attention.attention.wight_V.bias":[175675840,[512]],"decoder.layers.1.cross_attention.attention.wight_output.weight":[175678016,[512,512]],"decoder.layers.1.cross_attention.attention.wight_output.bias":[176726720,[512]],"decoder.layers.1.add_norm2.norm.weight":[176728896,[512]],"decoder.layers.1.add_norm2.norm.bias":[176731072,[512]],"decoder.layers.1.ffn.network.0.weight":[176733248,[2048,512]],"decoder.layers.1.ffn.network.0.bias":[180927680,[2048]],"decoder.layers.1.ffn.network.2.weight":[180936000,[512,2048]],"decoder.layers.1.ffn.network.2.bias":[185130432,[512]],"decoder.layers.1.add_norm3.norm.weight":[185132608,[512]],"decoder.layers.1.add_norm3.norm.bias":[185134784,[512]],"decoder.layers.2.masked_attention.attention.wight_q.weight":[185136960,[512,512]],"decoder.layers.2.masked_attention.attention.wight_q.bias":[186185664,[512]],"decoder.layers.2.masked_attention.attention.wight_k.weight":[186187840,[512,512]],"decoder.layers.2.masked_attention.attention.wight_k.bias":[187236544,[512]],"decoder.layers.2.masked_attention.attention.wight_V.weight":[187238720,[512,512]],"decoder.layers.2.masked_attention.attention.wight_V.bias":[188287424,[512]],"decoder.layers.2.masked_attention.attention.wight_output.weight":[188289600,[512,512]],"decoder.layers.2.masked_attention.attention.wight_output.bias":[189338304,[512]],"decoder.layers.2.add_norm1.norm.weight":[189340480,[512]],"decoder.layers.2.add_norm1.norm.bias":[189342656,[512]],"decoder.layers.2.cross_attention.attention.wight_q.weight":[189344832,[512,512]],"decoder.layers.2.cross_attention.attention.wight_q.bias":[190393536,[512]],"decoder.layers.2.cross_attention.attention.wight_k.weight":[190395712,[512,512]],"decoder.layers.2.cross_attention.attention.wight_k.bias":[191444416,[512]],"decoder.layers.2.cross_attention.attention.wight_V.weight":[191446592,[512,512]],"decoder.layers.2.cross_attention.attention.wight_V.bias":[192495296,[512]],"decoder.layers.2.cross_attention.attention.wight_output.weight":[192497472,[512,512]],"decoder.layers.2.cross_attention.attention.wight_output.bias":[193546176,[512]],"decoder.layers.2.add_norm2.norm.weight":[193548352,[512]],"decoder.layers.2.add_norm2.norm.bias":[193550528,[512]],"decoder.layers.2.ffn.network.0.weight":[193552704,[2048,512]],"decoder.layers.2.ffn.network.0.bias":[197747136,[2048]],"decoder.layers.2.ffn.network.2.weight":[197755456,[512,2048]],"decoder.layers.2.ffn.network.2.bias":[201949888,[512]],"decoder.layers.2.add_norm3.norm.weight":[201952064,[512]],"decoder.layers.2.add_norm3.norm.bias":[201954240,[512]],"decoder.layers.3.masked_attention.attention.wight_q.weight":[201956416,[512,512]],"decoder.layers.3.masked_attention.attention.wight_q.bias":[203005120,[512]],"decoder.layers.3.masked_attention.attention.wight_k.weight":[203007296,[512,512]],"decoder.layers.3.masked_attention.attention.wight_k.bias":[204056000,[512]],"decoder.layers.3.masked_attention.attention.wight_V.weight":[204058176,[512,512]],"decoder.layers.3.masked_attention.attention.wight_V.bias":[205106880,[512]],"decoder.layers.3.masked_attention.attention.wight_output.weight":[205109056,[512,512]],"decoder.layers.3.masked_attention.attention.wight_output.bias":[206157760,[512]],"decoder.layers.3.add_norm1.norm.weight":[206159936,[512]],"decoder.layers.3.add_norm1.norm.bias":[206162112,[512]],"decoder.layers.3.cross_attention.attention.wight_q.weight":[206164288,[512,512]],"decoder.layers.3.cross_attention.attention.wight_q.bias":[207212992,[512]],"decoder.layers.3.cross_attention.attention.wight_k.weight":[207215168,[512,512]],"decoder.layers.3.cross_attention.attention.wight_k.bias":[208263872,[512]],"decoder.layers.3.cross_attention.attention.wight_V.weight":[208266048,[512,512]],"decoder.layers.3.cross_attention.attention.wight_V.bias":[209314752,[512]],"decoder.layers.3.cross_attention.attention.wight_output.weight":[209316928,[512,512]],"decoder.layers.3.cross_attention.attention.wight_output.bias":[210365632,[512]],"decoder.layers.3.add_norm2.norm.weight":[210367808,[512]],"decoder.layers.3.add_norm2.norm.bias":[210369984,[512]],"decoder.layers.3.ffn.network.0.weight":[210372160,[2048,512]],"decoder.layers.3.ffn.network.0.bias":[214566592,[2048]],"decoder.layers.3.ffn.network.2.weight":[214574912,[512,2048]],"decoder.layers.3.ffn.network.2.bias":[218769344,[512]],"decoder.layers.3.add_norm3.norm.weight":[218771520,[512]],"decoder.layers.3.add_norm3.norm.bias":[218773696,[512]],"decoder.layers.4.masked_attention.attention.wight_q.weight":[218775872,[512,512]],"decoder.layers.4.masked_attention.attention.wight_q.bias":[219824576,[512]],"decoder.layers.4.masked_attention.attention.wight_k.weight":[219826752,[512,512]],"decoder.layers.4.masked_attention.attention.wight_k.bias":[220875456,[512]],"decoder.layers.4.masked_attention.attention.wight_V.weight":[220877632,[512,512]],"decoder.layers.4.masked_attention.attention.wight_V.bias":[221926336,[512]],"decoder.layers.4.masked_attention.attention.wight_output.weight":[221928512,[512,512]],"decoder.layers.4.masked_attention.attention.wight_output.bias":[222977216,[512]],"decoder.layers.4.add_norm1.norm.weight":[222979392,[512]],"decoder.layers.4.add_norm1.norm.bias":[222981568,[512]],"decoder.layers.4.cross_attention.attention.wight_q.weight":[222983744,[512,512]],"decoder.layers.4.cross_attention.attention.wight_q.bias":[224032448,[512]],"decoder.layers.4.cross_attention.attention.wight_k.weight":[224034624,[512,512]],"decoder.layers.4.cross_attention.attention.wight_k.bias":[225083328,[512]],"decoder.layers.4.cross_attention.attention.wight_V.weight":[225085504,[512,512]],"decoder.layers.4.cross_attention.attention.wight_V.bias":[226134208,[512]],"decoder.layers.4.cross_attention.attention.wight_output.weight":[226136384,[512,512]],"decoder.layers.4.cross_attention.attention.wight_output.bias":[227185088,[512]],"decoder.layers.4.add_norm2.norm.weight":[227187264,[512]],"decoder.layers.4.add_norm2.norm.bias":[227189440,[512]],"decoder.layers.4.ffn.network.0.weight":[227191616,[2048,512]],"decoder.layers.4.ffn.network.0.bias":[231386048,[2048]],"decoder.layers.4.ffn.network.2.weight":[231394368,[512,2048]],"decoder.layers.4.ffn.network.2.bias":[235588800,[512]],"decoder.layers.4.add_norm3.norm.weight":[235590976,[512]],"decoder.layers.4.add_norm3.norm.bias":[235593152,[512]],"decoder.layers.5.masked_attention.attention.wight_q.weight":[235595328,[512,512]],"decoder.layers.5.masked_attention.attention.wight_q.bias":[236644032,[512]],"decoder.layers.5.masked_attention.attention.wight_k.weight":[236646208,[512,512]],"decoder.layers.5.masked_attention.attention.wight_k.bias":[237694912,[512]],"decoder.layers.5.masked_attention.attention.wight_V.weight":[237697088,[512,512]],"decoder.layers.5.masked_attention.attention.wight_V.bias":[238745792,[512]],"decoder.layers.5.masked_attention.attention.wight_output.weight":[238747968,[512,512]],"decoder.layers.5.masked_attention.attention.wight_output.bias":[239796672,[512]],"decoder.layers.5.add_norm1.norm.weight":[239798848,[512]],"decoder.layers.5.add_norm1.norm.bias":[239801024,[512]],"decoder.layers.5.cross_attention.attention.wight_q.weight":[239803200,[512,512]],"decoder.layers.5.cross_attention.attention.wight_q.bias":[240851904,[512]],"decoder.layers.5.cross_attention.attention.wight_k.weight":[240854080,[512,512]],"decoder.layers.5.cross_attention.attention.wight_k.bias":[241902784,[512]],"decoder.layers.5.cross_attention.attention.wight_V.weight":[241904960,[512,512]],"decoder.layers.5.cross_attention.attention.wight_V.bias":[242953664,[512]],"decoder.layers.5.cross_attention.attention.wight_output.weight":[242955840,[512,512]],"decoder.layers.5.cross_attention.attention.wight_output.bias":[244004544,[512]],"decoder.layers.5.add_norm2.norm.weight":[244006720,[512]],"decoder.layers.5.add_norm2.norm.bias":[244008896,[512]],"decoder.layers.5.ffn.network.0.weight":[244011072,[2048,512]],"decoder.layers.5.ffn.network.0.bias":[248205504,[2048]],"decoder.layers.5.ffn.network.2.weight":[248213824,[512,2048]],"decoder.layers.5.ffn.network.2.bias":[252408256,[512]],"decoder.layers.5.add_norm3.norm.weight":[252410432,[512]],"decoder.layers.5.add_norm3.norm.bias":[252412608,[512]],"output_projection.projection.weight":[252414784,[16000,512]],"output_projection.projection.bias":[285182912,[16000]]};
   const fail=msg=>{throw new Error(msg||'Use a PyTorch state_dict from this Transformer, saved as FP32.')};
   const text=new TextDecoder('utf-8',{fatal:true});
   const invalid='This file does not match the 257 parameters in this Transformer. Use the same model and tokenizers.';
+  // One checkpoint per worker. Reuse a small window across adjacent ZIP headers,
+  // names and tensors instead of opening a new file slice for every field.
+  let windowBytes,base;
   async function read(file,start,n) {
     if(!Number.isSafeInteger(start)||start<0||n<0||start+n>file.size)fail();
-    return new Uint8Array(await file.slice(start,start+n).arrayBuffer());
+    if(!windowBytes||start<base||start+n>base+windowBytes.length){
+      base=start-start%4;
+      const end=Math.min(file.size,Math.max(start+n,base+4*1024*1024));
+      windowBytes=new Uint8Array(await file.slice(base,end).arrayBuffer());
+      if(windowBytes.length!==end-base)fail('Could not read the whole checkpoint.');
+    }
+    return windowBytes.subarray(start-base,start-base+n);
   }
   const view=b=>new DataView(b.buffer,b.byteOffset,b.byteLength);
   async function archive(file){
@@ -776,8 +790,7 @@ const Checkpoint=(()=>{
     }
     fail();
   }
-  async function normalize(file,progress=()=>{}){
-    progress('Reading checkpoint',0);
+  async function normalize(file){
     const extract=await archive(file);
     const parameters=metadata(await extract('data.pkl',1024*1024));
     if(parameters.size!==257||text.decode(await extract('byteorder',16))!=='little')fail(invalid);
@@ -794,31 +807,26 @@ const Checkpoint=(()=>{
       ids.add(a.id);list.push([a.id,out,4*count]);
     }
     const data=new Uint8Array(285268020);
-    for(const [i,[id,out,n]] of list.entries()){
-      const v=await extract('data/'+id,n);
+    for(const [id,out,n] of list){
+      let v=await extract('data/'+id,n);
       if(v.length!==n)fail(invalid);
+      if(v.byteOffset%4)v=v.slice();
       const values=new Float32Array(v.buffer,v.byteOffset,n/4);
       for(let k=0;k<values.length;k++)if(!Number.isFinite(values[k]))fail('A tensor contains NaN or infinity. Keep the current model and check training.');
       data.set(v,out);
-      if(i%3===0||i===list.length-1)progress('Checking tensors',Math.round((i+1)*100/list.length));
     }
     return data;
   }
   return {normalize};
-})();
+}
 
 </script>
 <script data-lab-bundle>
 'use strict';
-// Start.bat can supply a local disk store. A standalone HTML file uses IndexedDB.
-const Weights=(()=>{
-  const diskEndpoint=null;
-  const preset=null;
-  const disk=!!diskEndpoint;
+// This storage layer also runs in the upload worker. It never receives the password.
+function weightStorage(diskEndpoint){
   const size=285268020;
-  const enc=new TextEncoder();
   const encode=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
-  const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
   const step=8*1024*1024;
   async function hash(data){
     let value='';
@@ -862,6 +870,54 @@ const Weights=(()=>{
       };
     });
   }
+  async function save(auth,name,bytes){
+    if(bytes&&bytes.length!==size)fail('Invalid model size.');
+    const checksum=bytes?await hash(bytes):'';
+    if(diskEndpoint){
+      const headers={'X-Lab-Approval':auth.token};
+      if(!bytes)return request('reset',new Uint8Array(),headers);
+      let result;
+      for(let i=0;i<bytes.length;i+=step){
+        const part=bytes.subarray(i,i+step);
+        result=await request('install',part,{...headers,'X-Offset':String(i),
+          ...(i===0?{'X-Model-Name':encodeURIComponent(name),'X-Model-Hash':checksum}:{})});
+      }
+      if(result.checksum!==checksum)fail('Weights could not be verified. Reopen the app.');
+      return result;
+    }
+    const info={auth:auth.auth,locked:true,id:encode(crypto.getRandomValues(new Uint8Array(16))),name,checksum};
+    await local('save',{info,bytes,parent:auth.parent});
+    return info;
+  }
+  return {request,local,save,encode,fail};
+}
+
+// The large buffer moves between workers by transfer, never by copying it
+// through the UI. Only a successful translation can trigger the second step.
+function uploadWorker(){
+  self.onmessage=async({data})=>{
+    try{
+      if(data.file){
+        const bytes=await checkpointReader().normalize(data.file);
+        self.postMessage({bytes},[bytes.buffer]);
+      }else{
+        const saved=await weightStorage(data.endpoint).save(data.auth,data.name,data.bytes);
+        self.postMessage({saved});
+      }
+    }catch(error){
+      self.postMessage({error:error.message||'Could not apply these weights.'});
+    }
+  };
+}
+
+// Start.bat can supply a local disk store. A standalone HTML file uses IndexedDB.
+const Weights=(()=>{
+  const diskEndpoint=null;
+  const preset=null;
+  const disk=!!diskEndpoint;
+  const enc=new TextEncoder();
+  const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+  const {request,local,save,encode,fail}=weightStorage(diskEndpoint);
   // The private owner's verifier takes priority over pre-update browser metadata.
   const owner=entry=>preset??entry?.auth;
   let approval=null;
@@ -896,29 +952,38 @@ const Weights=(()=>{
     }
     approval.until=Date.now()+900000;
   }
-  async function save(name,bytes,progress=()=>{}){
+  function consume(action){
     const auth=approval;
+    if(!auth||auth.until<=Date.now()||auth.action!==action)fail('Enter your password again.');
     approval=null;
-    if(!auth||auth.until<=Date.now()||auth.action!==(bytes?'install':'reset'))fail('Enter your password again.');
-    if(bytes&&bytes.length!==size)fail('Invalid model size.');
-    const checksum=bytes?await hash(bytes):'';
-    if(disk){
-      const headers={'X-Lab-Approval':auth.token};
-      if(!bytes)return request('reset',new Uint8Array(),headers);
-      let result;
-      for(let i=0;i<bytes.length;i+=step){
-        const part=bytes.subarray(i,i+step);
-        result=await request('install',part,{...headers,'X-Offset':String(i),
-          ...(i===0?{'X-Model-Name':encodeURIComponent(name),'X-Model-Hash':checksum}:{})});
-        progress('Saving your model',Math.round((i+part.length)*100/size));
+    return auth;
+  }
+  const reset=()=>save(consume('reset'),'',null);
+  async function install(file,replaceModel){
+    const source=new Blob([checkpointReader.toString(),'\n',weightStorage.toString(),
+      '\n(',uploadWorker.toString(),')();'],{type:'text/javascript'});
+    const url=URL.createObjectURL(source);
+    let worker;
+    try{
+      worker=new Worker(url,{name:'Weight update'});
+      function send(data){
+        return new Promise((resolve,reject)=>{
+          worker.onerror=worker.onmessageerror=()=>reject(Error('Could not process the checkpoint. Try again.'));
+          worker.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data);
+          worker.postMessage(data,data.bytes?[data.bytes.buffer]:[]);
+        });
       }
-      if(result.checksum!==checksum)fail('Weights could not be verified. Reopen the app.');
-      return result;
+      const {bytes}=await send({file});
+      return await replaceModel(bytes,async verified=>{
+        if(!disk&&navigator.storage?.persist)await navigator.storage.persist().catch(()=>false);
+        const endpoint=disk?new URL(diskEndpoint,location.href).href:null;
+        const {saved}=await send({bytes:verified,name:file.name,endpoint,auth:consume('install')});
+        return saved;
+      });
+    }finally{
+      worker?.terminate();
+      URL.revokeObjectURL(url);
     }
-    const info={auth:auth.auth,locked:true,id:encode(crypto.getRandomValues(new Uint8Array(16))),name,checksum};
-    if(navigator.storage?.persist)await navigator.storage.persist().catch(()=>false);
-    await local('save',{info,bytes,parent:auth.parent});
-    return info;
   }
   // Select the active checkpoint here. The worker reads and verifies it.
   async function source(progress,file){
@@ -935,7 +1000,7 @@ const Weights=(()=>{
     if(!blob)fail('Weights are missing. Reapply your .pth in Weights.');
     return {blob,checksum};
   }
-  return {status,summary,authorize,cancel,save,source,disk};
+  return {status,summary,authorize,cancel,install,reset,source,disk};
 })();
 
 </script>
@@ -1160,11 +1225,32 @@ async function init(file,provided){
     thread?.terminate();
     thread=null;loaded=false;
   }
-  function start(){
+  // The portable page embeds several MB of runtime assets in workerMain.
+  // Encode in short slices so the browser can paint and handle input between
+  // them. Reuse the script on later swaps, never the previous model session.
+  let program;
+  async function workerProgram(){
+    if(program)return program;
+    const source=workerMain.toString(),parts=['('];
+    for(let pos=0;pos<source.length;){
+      let end=Math.min(pos+256*1024,source.length);
+      if(end<source.length&&(source.charCodeAt(end-1)&0xfc00)===0xd800)end++;
+      parts.push(new Blob([source.slice(pos,end)]));
+      pos=end;
+      if(pos<source.length){
+        if(globalThis.scheduler?.yield)await globalThis.scheduler.yield();
+        else await new Promise(resolve=>setTimeout(resolve,0));
+      }
+    }
+    parts.push(')();');
+    program=new Blob(parts,{type:'text/javascript'});
+    return program;
+  }
+  async function start(){
     if(thread)return;
     if(typeof Worker==='undefined'||typeof DecompressionStream==='undefined')
       throw Error('Please open in the latest Chrome or Edge.');
-    const url=URL.createObjectURL(new Blob(['(',workerMain.toString(),')();'],{type:'text/javascript'}));
+    const url=URL.createObjectURL(await workerProgram());
     try{thread=new Worker(url,{name:'French to English'})}
     finally{URL.revokeObjectURL(url)}
     const source=thread;
@@ -1184,10 +1270,10 @@ async function init(file,provided){
       }else job.notify(data);
     };
   }
-  function request(op,params,notify=()=>{}){
+  async function request(op,params,notify=()=>{}){
+    if(pending)throw Error('A model operation is already in progress.');
+    await start();
     return new Promise((resolve,reject)=>{
-      if(pending)throw Error('A model operation is already in progress.');
-      start();
       const id=++serial;
       pending={id,op,resolve,reject,notify};
       try{
@@ -2217,10 +2303,12 @@ render();
     function beforeChange(){
       if(english.hasAttribute('aria-busy')){clearPending();textResult('Your translation','wait')}
     }
-    dialog('weights-panel','Model weights · v11',
+    dialog('weights-panel','Model weights · v7',
       '<section class="wbody"><div class="wactive"><i>'+disk+'</i><div><div class="wkicker">Active · '+(Weights.disk?'This laptop':'This browser')+
       '</div><strong id="wname">Checking…</strong><small id="wmeta"></small></div></div>'+
-      '<div id="wcontrols"></div><div id="wwork" hidden><div class="wrow"><span id="wstage"></span><span id="wpercent"></span></div><progress max="100"></progress></div>'+
+      '<div class="wslot"><div id="wcontrols"></div>'+
+      '<div id="wwork" role="status" hidden><strong>Applying weights…</strong>'+
+      '<span id="wfilename" dir="auto"></span><div class="wtrack" aria-hidden="true"></div></div></div>'+
       '<p class="wmessage" role="status" aria-live="polite" hidden></p></section>');
     panel.addEventListener('cancel',e=>{if(busy)e.preventDefault()},{capture:true,signal});
     panel.addEventListener('click',e=>{
@@ -2236,20 +2324,33 @@ render();
         info.project?'Original in project folder':'Original';
       q('#wmeta').textContent=source+' · 285 MB';
     }
-    function progress(label,n){
-      work.hidden=false;
-      q('#wstage').textContent=label;q('#wpercent').textContent=n==null?'':n+'%';
-      if(n==null)q('progress').removeAttribute('value');else q('progress').value=n;
-    }
-    async function run(label,fn){
+    async function run(fn,file){
       if(busy)return;
       busy=true;close.disabled=true;controls.inert=true;
-      controls.classList.add('working');note.hidden=true;progress(label);
+      note.hidden=true;
+      const submit=q('.wform button');
+      const original=submit.innerHTML;
+      // Reserve the form's space so the panel doesn't jump or grow while busy.
+      if(file){
+        q('#wfilename').textContent=file.name;
+        work.hidden=false;
+        controls.classList.add('working');
+      }else{
+        submit.textContent='Verifying…';
+      }
+      controls.setAttribute('aria-busy','true');
       try{await fn()}catch(e){
         note.hidden=false;note.className='wmessage werror';
         note.textContent=e.message||'Update failed. Your current model is unchanged.';
       }finally{
-        busy=false;close.disabled=false;controls.inert=false;controls.classList.remove('working');work.hidden=true;if(!english.hasAttribute('aria-busy'))idle();
+        busy=false;close.disabled=false;controls.inert=false;
+        controls.removeAttribute('aria-busy');
+        controls.classList.remove('working');
+        work.hidden=true;
+        q('#wfilename').textContent='';
+        if(!file&&submit.isConnected)submit.innerHTML=original;
+        if(!english.hasAttribute('aria-busy'))idle();
+        if(note.hidden)q('.wfinish')?.focus({preventScroll:true});
         if(!note.hidden){
           q('#wpassword')?.focus({preventScroll:true});
           note.scrollIntoView({block:'nearest'});
@@ -2271,7 +2372,7 @@ render();
       q('.wfinish').onclick=closePanel;
     }
     function chooseFile(){
-      controls.innerHTML='<p class="wsuccess">Owner verified for one upload.</p>'+
+      controls.innerHTML='<p class="wsuccess">Choose your new weights.</p>'+
         '<form class="wform"><label class="wpick">'+upload+'<span>Choose .pth file</span>'+
         '<input type="file" id="wfile" aria-label="Choose .pth file" accept=".pth" required></label>'+
         '<button type="submit" class="button primary" disabled>Apply weights</button></form>'+
@@ -2288,14 +2389,11 @@ render();
         const file=picker.files[0];
         if(!file||busy)return;
         clearTimeout(lockTimer);
-        run('Checking the checkpoint',async()=>{
+        run(async()=>{
           try{
-            const bytes=await Checkpoint.normalize(file,progress);
-            progress('Testing the new weights');
-            beforeChange();
-            const result=await ModelEngine.replaceModel(bytes,async verified=>{
-              progress('Saving your model');
-              return Weights.save(file.name,verified,progress);
+            const result=await Weights.install(file,(bytes,commit)=>{
+              beforeChange();
+              return ModelEngine.replaceModel(bytes,commit);
             });
             display(result.saved);
             finished(false,result.output);
@@ -2303,7 +2401,7 @@ render();
             form();
             throw error;
           }
-        });
+        },file);
       };
     }
     function form(reset=false){
@@ -2323,9 +2421,8 @@ render();
         '<input id="wpassword" type="password" required maxlength="255" placeholder="Enter password" autocomplete="off">'+
         '<button type="submit" class="button primary">'+lock+(reset?'Restore original':'Unlock upload')+'</button></form>'+
         (reset?'<button class="button source" id="wback" type="button">Cancel</button>':
-          (Weights.disk?'<p class="whint">To change your local password, run <b>Set-Owner-Password.bat</b> in the project folder.</p>':
-            '<p class="whint">Verify your password to choose a .pth file.</p>')+
-          (info.name?'<button type="button" class="wreset">Restore original weights</button>':''));
+          info.name?'<button type="button" class="wreset">Restore original weights</button>':
+          '<p class="whint">Unlock to choose a .pth file.</p>');
       if(q('.wreset'))q('.wreset').onclick=()=>form(true);
       if(q('#wback'))q('#wback').onclick=()=>form();
       const pass=q('#wpassword');
@@ -2335,7 +2432,7 @@ render();
       pass.focus({preventScroll:true});
       q('form').onsubmit=e=>{
         e.preventDefault();
-        run('Checking password',async()=>{
+        run(async()=>{
           const check=Weights.authorize(pass.value,reset?'reset':'install',info.id);
           pass.value='';
           try{
@@ -2353,7 +2450,8 @@ render();
           if(!reset){chooseFile();return}
           beforeChange();
           await ModelEngine.forget();
-          display(await Weights.save('',null));
+          q('.wform button').textContent='Restoring…';
+          display(await Weights.reset());
           finished(true);
         });
       };

@@ -430,7 +430,7 @@ if __name__ == '__main__' and sys.argv[1:] == ['--setup-owner']:
 elif __name__ == '__main__':
     with create() as app:
         url = 'http://' + app.authority + app.prefix
-        print('Transformer Lab 10 is running locally. Keep this window open.')
+        print('Transformer Lab v7 is running locally. Keep this window open.')
         print('If the browser does not open, use', url)
         threading.Timer(0.25, lambda: webbrowser.open(url)).start()
         try:

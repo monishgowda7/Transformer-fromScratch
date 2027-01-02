@@ -1,13 +1,8 @@
 'use strict';
-// Start.bat can supply a local disk store. A standalone HTML file uses IndexedDB.
-const Weights=(()=>{
-  const diskEndpoint=null;
-  const preset=null;
-  const disk=!!diskEndpoint;
+// This storage layer also runs in the upload worker. It never receives the password.
+function weightStorage(diskEndpoint){
   const size=285268020;
-  const enc=new TextEncoder();
   const encode=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
-  const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
   const step=8*1024*1024;
   async function hash(data){
     let value='';
@@ -51,6 +46,54 @@ const Weights=(()=>{
       };
     });
   }
+  async function save(auth,name,bytes){
+    if(bytes&&bytes.length!==size)fail('Invalid model size.');
+    const checksum=bytes?await hash(bytes):'';
+    if(diskEndpoint){
+      const headers={'X-Lab-Approval':auth.token};
+      if(!bytes)return request('reset',new Uint8Array(),headers);
+      let result;
+      for(let i=0;i<bytes.length;i+=step){
+        const part=bytes.subarray(i,i+step);
+        result=await request('install',part,{...headers,'X-Offset':String(i),
+          ...(i===0?{'X-Model-Name':encodeURIComponent(name),'X-Model-Hash':checksum}:{})});
+      }
+      if(result.checksum!==checksum)fail('Weights could not be verified. Reopen the app.');
+      return result;
+    }
+    const info={auth:auth.auth,locked:true,id:encode(crypto.getRandomValues(new Uint8Array(16))),name,checksum};
+    await local('save',{info,bytes,parent:auth.parent});
+    return info;
+  }
+  return {request,local,save,encode,fail};
+}
+
+// The large buffer moves between workers by transfer, never by copying it
+// through the UI. Only a successful translation can trigger the second step.
+function uploadWorker(){
+  self.onmessage=async({data})=>{
+    try{
+      if(data.file){
+        const bytes=await checkpointReader().normalize(data.file);
+        self.postMessage({bytes},[bytes.buffer]);
+      }else{
+        const saved=await weightStorage(data.endpoint).save(data.auth,data.name,data.bytes);
+        self.postMessage({saved});
+      }
+    }catch(error){
+      self.postMessage({error:error.message||'Could not apply these weights.'});
+    }
+  };
+}
+
+// Start.bat can supply a local disk store. A standalone HTML file uses IndexedDB.
+const Weights=(()=>{
+  const diskEndpoint=null;
+  const preset=null;
+  const disk=!!diskEndpoint;
+  const enc=new TextEncoder();
+  const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+  const {request,local,save,encode,fail}=weightStorage(diskEndpoint);
   // The private owner's verifier takes priority over pre-update browser metadata.
   const owner=entry=>preset??entry?.auth;
   let approval=null;
@@ -85,29 +128,38 @@ const Weights=(()=>{
     }
     approval.until=Date.now()+900000;
   }
-  async function save(name,bytes,progress=()=>{}){
+  function consume(action){
     const auth=approval;
+    if(!auth||auth.until<=Date.now()||auth.action!==action)fail('Enter your password again.');
     approval=null;
-    if(!auth||auth.until<=Date.now()||auth.action!==(bytes?'install':'reset'))fail('Enter your password again.');
-    if(bytes&&bytes.length!==size)fail('Invalid model size.');
-    const checksum=bytes?await hash(bytes):'';
-    if(disk){
-      const headers={'X-Lab-Approval':auth.token};
-      if(!bytes)return request('reset',new Uint8Array(),headers);
-      let result;
-      for(let i=0;i<bytes.length;i+=step){
-        const part=bytes.subarray(i,i+step);
-        result=await request('install',part,{...headers,'X-Offset':String(i),
-          ...(i===0?{'X-Model-Name':encodeURIComponent(name),'X-Model-Hash':checksum}:{})});
-        progress('Saving your model',Math.round((i+part.length)*100/size));
+    return auth;
+  }
+  const reset=()=>save(consume('reset'),'',null);
+  async function install(file,replaceModel){
+    const source=new Blob([checkpointReader.toString(),'\n',weightStorage.toString(),
+      '\n(',uploadWorker.toString(),')();'],{type:'text/javascript'});
+    const url=URL.createObjectURL(source);
+    let worker;
+    try{
+      worker=new Worker(url,{name:'Weight update'});
+      function send(data){
+        return new Promise((resolve,reject)=>{
+          worker.onerror=worker.onmessageerror=()=>reject(Error('Could not process the checkpoint. Try again.'));
+          worker.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data);
+          worker.postMessage(data,data.bytes?[data.bytes.buffer]:[]);
+        });
       }
-      if(result.checksum!==checksum)fail('Weights could not be verified. Reopen the app.');
-      return result;
+      const {bytes}=await send({file});
+      return await replaceModel(bytes,async verified=>{
+        if(!disk&&navigator.storage?.persist)await navigator.storage.persist().catch(()=>false);
+        const endpoint=disk?new URL(diskEndpoint,location.href).href:null;
+        const {saved}=await send({bytes:verified,name:file.name,endpoint,auth:consume('install')});
+        return saved;
+      });
+    }finally{
+      worker?.terminate();
+      URL.revokeObjectURL(url);
     }
-    const info={auth:auth.auth,locked:true,id:encode(crypto.getRandomValues(new Uint8Array(16))),name,checksum};
-    if(navigator.storage?.persist)await navigator.storage.persist().catch(()=>false);
-    await local('save',{info,bytes,parent:auth.parent});
-    return info;
   }
   // Select the active checkpoint here. The worker reads and verifies it.
   async function source(progress,file){
@@ -124,5 +176,5 @@ const Weights=(()=>{
     if(!blob)fail('Weights are missing. Reapply your .pth in Weights.');
     return {blob,checksum};
   }
-  return {status,summary,authorize,cancel,save,source,disk};
+  return {status,summary,authorize,cancel,install,reset,source,disk};
 })();

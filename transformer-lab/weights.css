@@ -15,8 +15,9 @@ dialog.weights-panel{contain:layout paint;width:min(458px,calc(100vw - 24px))}
 #wname{color:var(--ink);display:block;font-size:.93rem;letter-spacing:-.018em;overflow-wrap:anywhere}
 #wmeta,.wsample small{display:block;font-size:.8rem}
 .wform,#wcontrols{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
-#wcontrols:not(:empty){margin-top:17px}
-#wcontrols.working{opacity:.54}
+.wslot{display:grid;grid-template-columns:minmax(0,1fr);margin-top:17px;min-height:13rem}
+#wcontrols,#wwork{grid-area:1/1;align-content:center}
+#wcontrols.working{visibility:hidden}
 .wbody .button{height:43px;width:100%}
 .wlabel{margin-bottom:-6px;color:#25395d;font-size:.9rem;font-weight:700}
 #wpassword{min-width:0;background:white;border:1px solid #cdd9eb;padding:11px 13px;color:var(--ink);border-radius:10px;min-height:44px;font-size:1rem}
@@ -25,7 +26,7 @@ dialog.weights-panel{contain:layout paint;width:min(458px,calc(100vw - 24px))}
 .wpick{display:flex;gap:9px;justify-content:center;align-items:center;position:relative;overflow:hidden;background:#f6faff;color:#2054ad;border:1.5px dashed #a1bfe8;border-radius:12px;cursor:pointer;padding:16px 12px;font-weight:700;font-size:.88rem}
 .wpick:hover{background:#eff5ff}
 .wpick svg{width:20px;height:20px}
-.wpick span{overflow-wrap:anywhere}
+.wpick span,#wfilename{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
 .wpick input{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;opacity:0}
 .wbody .wreset{width:fit-content;justify-self:center;padding:6px 4px;color:#4d6083;font-size:.86rem}
 .wbody .wreset:hover{text-decoration:underline}
@@ -33,9 +34,13 @@ dialog.weights-panel{contain:layout paint;width:min(458px,calc(100vw - 24px))}
 .wsample strong,.wsuccess{color:#007965}
 .wsample .wfilename{font-size:.84rem;margin:2px 0 12px;padding-bottom:12px;border-bottom:1px solid #d5e9e4}
 .wsample .wtranslation{color:var(--ink);font-size:1.16rem;font-weight:700;line-height:1.32;margin-top:4px}
-#wwork{margin-top:15px}
-.wrow{display:flex;justify-content:space-between;align-items:center;color:#2355ac;font-size:.87rem}
-#wwork progress{accent-color:var(--blue);width:100%;height:9px;display:block;margin-top:7px}
+#wwork{display:grid;grid-template-columns:minmax(0,1fr);text-align:center;gap:5px;padding:0 12px}
+#wwork strong{color:var(--ink);font-size:1.08rem}
+#wfilename{font-size:.86rem}
+.wtrack{height:6px;border-radius:6px;background:#e2edff;margin:16px 0 0;overflow:hidden}
+.wtrack::before{content:"";display:block;height:100%;width:42%;border-radius:inherit;background:linear-gradient(90deg,#2f8dff,#574adb);animation:weight-sweep 1.25s ease-in-out infinite alternate}
+@keyframes weight-sweep{from{transform:translateX(0)}to{transform:translateX(138%)}}
+@media(prefers-reduced-motion:reduce){.wtrack::before{animation:none;width:100%}}
 .wbody .wmessage{margin-top:13px;border-radius:10px;background:#ecf5ff;color:#20549e;font-size:.87rem;padding:11px 13px}
 .wbody .werror{background:#fff1f2;color:#a2213a}
 @media(max-width:1060px){

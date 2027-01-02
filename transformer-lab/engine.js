@@ -150,11 +150,32 @@ const ModelEngine=(()=>{
     thread?.terminate();
     thread=null;loaded=false;
   }
-  function start(){
+  // The portable page embeds several MB of runtime assets in workerMain.
+  // Encode in short slices so the browser can paint and handle input between
+  // them. Reuse the script on later swaps, never the previous model session.
+  let program;
+  async function workerProgram(){
+    if(program)return program;
+    const source=workerMain.toString(),parts=['('];
+    for(let pos=0;pos<source.length;){
+      let end=Math.min(pos+256*1024,source.length);
+      if(end<source.length&&(source.charCodeAt(end-1)&0xfc00)===0xd800)end++;
+      parts.push(new Blob([source.slice(pos,end)]));
+      pos=end;
+      if(pos<source.length){
+        if(globalThis.scheduler?.yield)await globalThis.scheduler.yield();
+        else await new Promise(resolve=>setTimeout(resolve,0));
+      }
+    }
+    parts.push(')();');
+    program=new Blob(parts,{type:'text/javascript'});
+    return program;
+  }
+  async function start(){
     if(thread)return;
     if(typeof Worker==='undefined'||typeof DecompressionStream==='undefined')
       throw Error('Please open in the latest Chrome or Edge.');
-    const url=URL.createObjectURL(new Blob(['(',workerMain.toString(),')();'],{type:'text/javascript'}));
+    const url=URL.createObjectURL(await workerProgram());
     try{thread=new Worker(url,{name:'French to English'})}
     finally{URL.revokeObjectURL(url)}
     const source=thread;
@@ -174,10 +195,10 @@ const ModelEngine=(()=>{
       }else job.notify(data);
     };
   }
-  function request(op,params,notify=()=>{}){
+  async function request(op,params,notify=()=>{}){
+    if(pending)throw Error('A model operation is already in progress.');
+    await start();
     return new Promise((resolve,reject)=>{
-      if(pending)throw Error('A model operation is already in progress.');
-      start();
       const id=++serial;
       pending={id,op,resolve,reject,notify};
       try{

@@ -30,10 +30,12 @@
     function beforeChange(){
       if(english.hasAttribute('aria-busy')){clearPending();textResult('Your translation','wait')}
     }
-    dialog('weights-panel','Model weights · v11',
+    dialog('weights-panel','Model weights · v7',
       '<section class="wbody"><div class="wactive"><i>'+disk+'</i><div><div class="wkicker">Active · '+(Weights.disk?'This laptop':'This browser')+
       '</div><strong id="wname">Checking…</strong><small id="wmeta"></small></div></div>'+
-      '<div id="wcontrols"></div><div id="wwork" hidden><div class="wrow"><span id="wstage"></span><span id="wpercent"></span></div><progress max="100"></progress></div>'+
+      '<div class="wslot"><div id="wcontrols"></div>'+
+      '<div id="wwork" role="status" hidden><strong>Applying weights…</strong>'+
+      '<span id="wfilename" dir="auto"></span><div class="wtrack" aria-hidden="true"></div></div></div>'+
       '<p class="wmessage" role="status" aria-live="polite" hidden></p></section>');
     panel.addEventListener('cancel',e=>{if(busy)e.preventDefault()},{capture:true,signal});
     panel.addEventListener('click',e=>{
@@ -49,20 +51,33 @@
         info.project?'Original in project folder':'Original';
       q('#wmeta').textContent=source+' · 285 MB';
     }
-    function progress(label,n){
-      work.hidden=false;
-      q('#wstage').textContent=label;q('#wpercent').textContent=n==null?'':n+'%';
-      if(n==null)q('progress').removeAttribute('value');else q('progress').value=n;
-    }
-    async function run(label,fn){
+    async function run(fn,file){
       if(busy)return;
       busy=true;close.disabled=true;controls.inert=true;
-      controls.classList.add('working');note.hidden=true;progress(label);
+      note.hidden=true;
+      const submit=q('.wform button');
+      const original=submit.innerHTML;
+      // Reserve the form's space so the panel doesn't jump or grow while busy.
+      if(file){
+        q('#wfilename').textContent=file.name;
+        work.hidden=false;
+        controls.classList.add('working');
+      }else{
+        submit.textContent='Verifying…';
+      }
+      controls.setAttribute('aria-busy','true');
       try{await fn()}catch(e){
         note.hidden=false;note.className='wmessage werror';
         note.textContent=e.message||'Update failed. Your current model is unchanged.';
       }finally{
-        busy=false;close.disabled=false;controls.inert=false;controls.classList.remove('working');work.hidden=true;if(!english.hasAttribute('aria-busy'))idle();
+        busy=false;close.disabled=false;controls.inert=false;
+        controls.removeAttribute('aria-busy');
+        controls.classList.remove('working');
+        work.hidden=true;
+        q('#wfilename').textContent='';
+        if(!file&&submit.isConnected)submit.innerHTML=original;
+        if(!english.hasAttribute('aria-busy'))idle();
+        if(note.hidden)q('.wfinish')?.focus({preventScroll:true});
         if(!note.hidden){
           q('#wpassword')?.focus({preventScroll:true});
           note.scrollIntoView({block:'nearest'});
@@ -84,7 +99,7 @@
       q('.wfinish').onclick=closePanel;
     }
     function chooseFile(){
-      controls.innerHTML='<p class="wsuccess">Owner verified for one upload.</p>'+
+      controls.innerHTML='<p class="wsuccess">Choose your new weights.</p>'+
         '<form class="wform"><label class="wpick">'+upload+'<span>Choose .pth file</span>'+
         '<input type="file" id="wfile" aria-label="Choose .pth file" accept=".pth" required></label>'+
         '<button type="submit" class="button primary" disabled>Apply weights</button></form>'+
@@ -101,14 +116,11 @@
         const file=picker.files[0];
         if(!file||busy)return;
         clearTimeout(lockTimer);
-        run('Checking the checkpoint',async()=>{
+        run(async()=>{
           try{
-            const bytes=await Checkpoint.normalize(file,progress);
-            progress('Testing the new weights');
-            beforeChange();
-            const result=await ModelEngine.replaceModel(bytes,async verified=>{
-              progress('Saving your model');
-              return Weights.save(file.name,verified,progress);
+            const result=await Weights.install(file,(bytes,commit)=>{
+              beforeChange();
+              return ModelEngine.replaceModel(bytes,commit);
             });
             display(result.saved);
             finished(false,result.output);
@@ -116,7 +128,7 @@
             form();
             throw error;
           }
-        });
+        },file);
       };
     }
     function form(reset=false){
@@ -136,9 +148,8 @@
         '<input id="wpassword" type="password" required maxlength="255" placeholder="Enter password" autocomplete="off">'+
         '<button type="submit" class="button primary">'+lock+(reset?'Restore original':'Unlock upload')+'</button></form>'+
         (reset?'<button class="button source" id="wback" type="button">Cancel</button>':
-          (Weights.disk?'<p class="whint">To change your local password, run <b>Set-Owner-Password.bat</b> in the project folder.</p>':
-            '<p class="whint">Verify your password to choose a .pth file.</p>')+
-          (info.name?'<button type="button" class="wreset">Restore original weights</button>':''));
+          info.name?'<button type="button" class="wreset">Restore original weights</button>':
+          '<p class="whint">Unlock to choose a .pth file.</p>');
       if(q('.wreset'))q('.wreset').onclick=()=>form(true);
       if(q('#wback'))q('#wback').onclick=()=>form();
       const pass=q('#wpassword');
@@ -148,7 +159,7 @@
       pass.focus({preventScroll:true});
       q('form').onsubmit=e=>{
         e.preventDefault();
-        run('Checking password',async()=>{
+        run(async()=>{
           const check=Weights.authorize(pass.value,reset?'reset':'install',info.id);
           pass.value='';
           try{
@@ -166,7 +177,8 @@
           if(!reset){chooseFile();return}
           beforeChange();
           await ModelEngine.forget();
-          display(await Weights.save('',null));
+          q('.wform button').textContent='Restoring…';
+          display(await Weights.reset());
           finished(true);
         });
       };
